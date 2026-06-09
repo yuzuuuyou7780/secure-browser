@@ -1,0 +1,59 @@
+{
+  "name": "secure-browser",
+  "version": "0.1.0",
+  "description": "自分用のセキュアブラウザ — 広告排除 / 動画最適化 / AI / 分析",
+  "main": "./out/main/index.js",
+  "author": "you",
+  "license": "MIT",
+  "scripts": {
+    "dev": "set ELECTRON_RUN_AS_NODE=&& electron-vite dev",
+    "build": "electron-vite build",
+    "start": "set ELECTRON_RUN_AS_NODE=&& electron-vite preview",
+    "build:win": "electron-vite build && electron-builder --win",
+    "build:win:dir": "electron-vite build && electron-builder --win --dir"
+  },
+  "build": {
+    "appId": "com.securebrowser.app",
+    "productName": "SecureBrowser",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "out/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "${productName}-${version}-setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Secure Browser"
+    }
+  },
+  "dependencies": {
+    "@ghostery/adblocker-electron": "^2.0.0",
+    "adm-zip": "^0.5.17",
+    "cross-fetch": "^4.0.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.0.0",
+    "@types/adm-zip": "^0.5.8",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "electron": "https://codeload.github.com/castlabs/electron-releases/tar.gz/refs/tags/v37.10.3%2Bwvcus",
+    "electron-builder": "^24.13.3",
+    "electron-vite": "^2.3.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.5.4",
+    "vite": "^5.4.0"
+  }
+}

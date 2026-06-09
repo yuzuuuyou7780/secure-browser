@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Noctis — 脱ブラウザ・10システム（UX重視・作り直し版）</title>
+<style>
+  :root{
+    --bg:#0b0d12;--panel:#12151c;--panel2:#171b24;--panel3:#1d2230;--line:#262d3b;
+    --txt:#e7ecf5;--dim:#8a93a6;--accent:#7aa2ff;--accent2:#b48cff;
+    --good:#5fd0a0;--warn:#ffb86b;--bad:#ff6b8b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:radial-gradient(1200px 800px at 85% -15%,#1a2030,var(--bg) 55%);
+    color:var(--txt);font:14px/1.55 "Segoe UI",system-ui,sans-serif;display:flex;height:100vh;overflow:hidden}
+  .nav{width:262px;flex:0 0 262px;background:var(--panel);border-right:1px solid var(--line);
+    display:flex;flex-direction:column;padding:14px 10px;gap:3px;overflow:auto}
+  .brand{font-weight:700;font-size:16px;padding:6px 10px 12px;color:#fff}
+  .brand small{display:block;color:var(--dim);font-weight:400;font-size:11px}
+  .navbtn{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border-radius:10px;cursor:pointer;
+    border:1px solid transparent;color:var(--dim);transition:.15s}
+  .navbtn:hover{background:var(--panel2);color:var(--txt)}
+  .navbtn.on{background:linear-gradient(120deg,#1c2436,#171b24);border-color:var(--line);color:#fff}
+  .navbtn .k{font-weight:700;color:var(--accent);width:18px;flex:0 0 18px}
+  .navbtn .t{font-weight:600}.navbtn .d{display:block;font-weight:400;font-size:11px;color:var(--dim);margin-top:1px}
+  .stage{flex:1;position:relative;overflow:hidden}
+  .scene{position:absolute;inset:0;padding:24px 30px;overflow:auto;display:none;animation:fade .22s}
+  .scene.on{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:var(--dim);margin:0 0 12px;max-width:720px}
+  .meta{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+  .badge{font-size:11px;border:1px solid var(--line);border-radius:8px;padding:4px 9px}
+  .badge b{color:var(--accent2)}
+  .badge.ux{border-color:#2c4a3a}.badge.ux b{color:var(--good)}
+  .badge.esc{border-color:#3a2c4a}.badge.esc b{color:var(--accent2)}
+  .btn{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:9px;padding:7px 13px;cursor:pointer;transition:.15s;font:inherit}
+  .btn:hover{border-color:var(--accent);color:#fff}
+  .btn.act{background:var(--accent);color:#0b0d12;border-color:var(--accent);font-weight:600}
+  .mut{color:var(--dim)} .frame{border:1px solid var(--line);border-radius:14px;background:var(--panel2)}
+
+  /* 1 Intent */
+  .intent-in{width:100%;font-size:17px;padding:14px 16px;border-radius:12px;background:var(--panel3);border:1px solid var(--line);color:#fff}
+  .pipe{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+  .step{display:flex;gap:12px;align-items:center;padding:11px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--line);opacity:.25;transform:translateX(-6px);transition:.35s}
+  .step.live{opacity:1;transform:none;border-color:var(--accent)}
+  .step .ic{width:26px;text-align:center}
+  .step .res{margin-left:auto;color:var(--good);font-size:12px}
+  .quick{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .quick .chip{background:var(--panel3);border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer}
+  .quick .chip:hover{border-color:var(--accent)}
+
+  /* 2 Workspace */
+  .ws-tabs{display:flex;gap:8px;margin-bottom:12px}
+  .ws-tab{padding:8px 14px;border-radius:10px 10px 0 0;background:var(--panel);border:1px solid var(--line);border-bottom:none;cursor:pointer;color:var(--dim)}
+  .ws-tab.on{background:var(--panel3);color:#fff}
+  .ws-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:12px;height:380px}
+  .ws-cell{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px;overflow:hidden}
+  .ws-cell h4{margin:0 0 8px;font-size:13px;color:var(--accent)}
+  .ws-cell .line{height:9px;background:#222a3a;border-radius:5px;margin:7px 0}
+
+  /* 3 Stack */
+  .deck{position:relative;height:300px;display:flex;justify-content:center;align-items:center}
+  .scard{position:absolute;width:300px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 20px 50px #000a;transition:.3s}
+  .scard h3{margin:.1em 0}.scard .src{color:var(--accent2);font-size:12px}
+  .deck-act{display:flex;gap:12px;justify-content:center;margin-top:14px}
+  .counters{display:flex;gap:18px;justify-content:center;margin-top:10px;color:var(--dim);font-size:13px}
+
+  /* 4 Compare */
+  .cmp{display:flex;gap:12px;height:380px}
+  .cmp .pane{flex:1;border:1px solid var(--line);border-radius:12px;background:var(--panel);display:flex;flex-direction:column;overflow:hidden}
+  .cmp .pane .bar{padding:8px 12px;background:var(--panel3);border-bottom:1px solid var(--line);font-size:12px;display:flex;gap:8px;align-items:center}
+  .cmp .pane .body{padding:14px;font-size:13px}
+  .cmp .price{font-size:22px;font-weight:700;margin:6px 0}
+  .sync{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+
+  /* 5 Feed */
+  .feed{height:380px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:14px}
+  .fitem{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .fitem .time{flex:0 0 70px;color:var(--dim);font-size:12px}
+  .fitem .dot{flex:0 0 10px;height:10px;border-radius:50%;margin-top:5px;background:var(--accent)}
+  .scrub{width:100%;accent-color:var(--accent);margin-top:8px}
+
+  /* 6 Answer */
+  .ans-in{width:100%;font-size:16px;padding:13px 15px;border-radius:12px;background:var(--panel3);border:1px solid var(--line);color:#fff}
+  .ans-box{margin-top:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:16px;min-height:120px}
+  .ans-box .txt{font-size:15px;line-height:1.7}
+  .sources{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  .schip{font-size:11px;background:var(--panel3);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer}
+  .schip:hover{border-color:var(--accent)}
+
+  /* 7 Glance */
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .tile{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:14px;position:relative;overflow:hidden}
+  .tile h4{margin:0 0 6px;font-size:13px}
+  .tile .big{font-size:24px;font-weight:700}
+  .tile .delta.up{color:var(--good)}.tile .delta.down{color:var(--bad)}
+  .tile .pulse{position:absolute;top:12px;right:12px;width:8px;height:8px;border-radius:50%;background:var(--good);animation:blink 1.6s infinite}
+  @keyframes blink{50%{opacity:.2}}
+
+  /* 8 Map */
+  .map{height:380px;border:1px solid var(--line);border-radius:12px;background:radial-gradient(600px 400px at 50% 45%,#141a28,var(--panel2));position:relative;overflow:hidden}
+  .mnode{position:absolute;padding:7px 12px;background:var(--panel);border:1px solid var(--line);border-radius:999px;font-size:12px;transform:translate(-50%,-50%);cursor:pointer;transition:.15s}
+  .mnode:hover{border-color:var(--accent);box-shadow:0 0 18px #7aa2ff55}
+  .mnode.hub{background:var(--accent);color:#0b0d12;font-weight:700}
+  .mnode.ghost{border-style:dashed;color:var(--dim);opacity:.6}
+
+  /* 9 Focus */
+  .focus{height:380px;border:1px solid var(--line);border-radius:12px;background:#f6f4ef;color:#23201a;overflow:auto;position:relative;transition:.3s}
+  .focus .reader{max-width:560px;margin:0 auto;padding:46px 30px;font:16px/1.9 Georgia,serif}
+  .focus .reader h2{font-size:26px}
+  .focus .chrome{position:absolute;top:0;left:0;right:0;height:42px;background:#fff;border-bottom:1px solid #ddd;display:flex;align-items:center;padding:0 14px;gap:10px;transform:translateY(-100%);transition:.25s;color:#555;font-size:12px}
+  .focus.show .chrome{transform:none}
+
+  /* 10 Ambient */
+  .amb{height:380px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(160deg,#0e1118,#141a28);position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  .amb .clock{font-size:54px;font-weight:200;letter-spacing:2px;color:#cdd6ea}
+  .amb .hint{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:var(--dim);font-size:12px}
+  .wisp{position:absolute;font-size:12px;color:#aeb8d0;background:#161b2699;border:1px solid var(--line);border-radius:999px;padding:5px 12px;opacity:0;transition:.6s;cursor:pointer}
+  .wisp.show{opacity:.7}
+  .amb-in{position:absolute;bottom:46px;left:50%;transform:translateX(-50%);width:60%;padding:10px 14px;border-radius:999px;background:#0b0d12cc;border:1px solid var(--line);color:#fff;text-align:center}
+
+  .verdict{margin-top:14px;font-size:12.5px;color:var(--good)}
+</style>
+</head>
+<body>
+  <nav class="nav">
+    <div class="brand">Noctis<small>脱ブラウザ 10システム / UX重視・作り直し</small></div>
+    <div class="navbtn on" data-s="1"><span class="k">1</span><span><span class="t">インテント型</span><span class="d">目的を言う→自動で完了</span></span></div>
+    <div class="navbtn" data-s="2"><span class="k">2</span><span><span class="t">ワークスペース型</span><span class="d">作業部屋ごと丸ごと復元</span></span></div>
+    <div class="navbtn" data-s="3"><span class="k">3</span><span><span class="t">スタック型</span><span class="d">カードを捌くだけ</span></span></div>
+    <div class="navbtn" data-s="4"><span class="k">4</span><span><span class="t">並列比較型</span><span class="d">最初から横並びが普通</span></span></div>
+    <div class="navbtn" data-s="5"><span class="k">5</span><span><span class="t">フィード型</span><span class="d">全部1本の川を遡る</span></span></div>
+    <div class="navbtn" data-s="6"><span class="k">6</span><span><span class="t">回答型</span><span class="d">ページを開かず即答</span></span></div>
+    <div class="navbtn" data-s="7"><span class="k">7</span><span><span class="t">グランス型</span><span class="d">行かずに監視する</span></span></div>
+    <div class="navbtn" data-s="8"><span class="k">8</span><span><span class="t">マップ型</span><span class="d">知識の地図が家</span></span></div>
+    <div class="navbtn" data-s="9"><span class="k">9</span><span><span class="t">フォーカス型</span><span class="d">UIが消える没入</span></span></div>
+    <div class="navbtn" data-s="10"><span class="k">10</span><span><span class="t">アンビエント型</span><span class="d">呼べば出る相棒</span></span></div>
+  </nav>
+  <div class="stage">
+
+  <!-- 1 INTENT -->
+  <section class="scene on" data-s="1">
+    <h1>1. インテント型 — 目的を言うと完了する</h1>
+    <p class="sub">URLもタブも検索結果一覧も無い。<b>やりたいこと</b>を1行書くと、複数サイトを横断して結果だけを返す。webサービスは“関数”に降格する。</p>
+    <div class="meta">
+      <span class="badge esc">脱ブラウザ: <b>タブ・URL・結果一覧を全廃</b></span>
+      <span class="badge ux">UX: 従来 <b>8手</b>（検索→比較→各サイト往復）→ <b>1手</b></span>
+    </div>
+    <input class="intent-in" id="i1" placeholder="例: 来週末 沖縄 2泊 一番安い航空券+ホテル" />
+    <div class="quick" id="q1">
+      <span class="chip">最安の航空券+宿</span><span class="chip">この記事を3行で</span><span class="chip">在庫ある最寄り店</span>
+    </div>
+    <div class="pipe" id="p1"></div>
+    <div class="verdict">◎ 軽量（薄いAIで意図解釈のみ）/ “ページを巡る”行為そのものを消す</div>
+  </section>
+
+  <!-- 2 WORKSPACE -->
+  <section class="scene" data-s="2">
+    <h1>2. ワークスペース型 — 作業部屋ごと瞬間復元</h1>
+    <p class="sub">タブ列でなく<b>用途別の部屋</b>。部屋を選ぶとサイト群・スクロール位置・入力途中まで丸ごと戻る。「散らかったタブを探す」が消滅する。</p>
+    <div class="meta">
+      <span class="badge esc">脱ブラウザ: <b>1列タブ→文脈の塊</b></span>
+      <span class="badge ux">UX: 文脈切替 <b>十数クリック</b>→ <b>1クリック</b></span>
+    </div>
+    <div class="ws-tabs" id="ws-tabs"></div>
+    <div class="ws-grid" id="ws-grid"></div>
+    <div class="verdict">◎ 軽量（状態スナップショット）/ タブ管理という概念を捨てる</div>
+  </section>
+
+  <!-- 3 STACK -->
+  <section class="scene" data-s="3">
+    <h1>3. スタック型 — カードを捌くだけ</h1>
+    <p class="sub">開いた物は“山札”に積まれる。<b>残す / あとで / 捨てる</b>を1アクションで判断。webの情報をメール受信箱のように使い切る（inbox-zero）。</p>
+    <div class="meta">
+      <span class="badge esc">脱ブラウザ: <b>開きっぱなしタブ→処理する山札</b></span>
+      <span class="badge ux">UX: 50タブの整理 → <b>左右に弾くだけ</b></span>
+    </div>
+    <div class="deck" id="deck"></div>
+    <div class="deck-act">
+      <button class="btn" id="dDrop">✕ 捨てる</button>
+      <button class="btn" id="dLater">🕒 あとで</button>
+      <button class="btn act" id="dKeep">★ 残す</button>
+    </div>
+    <div class="counters" id="dCount"></div>
+    <div class="verdict">◎ 超軽量（CSSのみ）/ “閉じ忘れ”を構造的に無くす</div>
+  </section>
+
+  <!-- 4 COMPARE -->
+  <section class="scene" data-s="4">
+    <h1>4. 並列比較型 — 横並びが初期状態</h1>
+    <p class="sub">1ページずつ見るのをやめ、<b>最初から複数ペイン</b>。スクロールも検索も全ペイン同期。比較がアプリの“地”になる。</p>
+    <div class="meta">
+      <span class="badge esc">脱ブラウザ: <b>単一ビューポート→常時マルチ</b></span>
+      <span class="badge ux">UX: タブ往復 <b>何十回</b>→ <b>0回</b></span>
+    </div>
+    <div class="sync">
+      <button class="btn act" id="syncBtn">🔗 同期スクロール: ON</button>
+      <span class="mut">↓ 1か所スクロールすると全ペインが連動</span>
+    </div>
+    <div class="cmp" id="cmp"></div>
+    <div class="verdict">◎ 軽量（webview並置）/ 比較を“例外”でなく“標準”に</div>
+  </section>
+
+  <!-- 5 FEED -->
+  <section class="scene" data-s="5">
+    <h1>5. フィード型 — すべてが1本の川</h1>
+    <p class="sub">サイト・PDF・メモ・動画…全部を時系列の1本の川に。<b>「あれどこだっけ」を時間でたぐる</b>。戻る/進むの代わりに時間を遡る。</p>
+    <div class="meta">
+      <span class="badge esc">脱ブラウザ: <b>戻る進む→時間スクラブ</b></span>
+      <span class="badge ux">UX: 履歴漁り → <b>つまみを引くだけ</b></span>
+    </div>
+    <input type="range" min="0" max="100" value="100" class="scrub" id="scrub" />
+    <div class="mut" id="scrubLabel" style="margin:4px 0 10px"></div>
+    <div class="feed" id="feed"></div>
+    <div class="verdict">◎ 軽量（時系列ログ）/ ナビ履歴を主役に昇格</div>
+  </section>
+
+  <!-- 6 ANSWER -->
+  <section class="scene" data-s="6">
+    <h1>6. 回答型 — ページを開かず即答</h1>
+    <p class="sub">問いに対し<b>答えそのもの</b>を返し、根拠サイトは小さなチップで添える。読み込み待ち・広告・離脱が消える。必要な時だけ原文へ。</p>
+    <div class="meta">
+      <span class="badge esc">脱ブラウザ: <b>ページ遷移→その場で回答</b></span>
+      <span class="badge ux">UX: クリック→読込→探す → <b>待ち時間ほぼ0</b></span>
+    </div>
+    <input class="ans-in" id="a6" placeholder="例: PD充電 65Wと100Wの違いは？" />
+    <div class="ans-box" id="aBox6"><span class="mut">質問を入力してEnter…</span></div>
+    <div class="verdict">○ 薄いAI＋出典必須 / “ページを訪れる”を任意化</div>
+  </section>
+
+  <!-- 7 GLANCE -->
+  <section class="scene" data-s="7">
+    <h1>7. グランス型 — 行かずに監視する</h1>
+    <p class="sub">よく見るサイトを“ライブタイル”化。価格・在庫・通知が<b>自動で更新</b>され、変化した時だけ光る。能動的に見に行く必要が消える。</p>
+    <div class="meta">
+      <span class="badge esc">脱ブラウザ: <b>巡回訪問→自動監視</b></span>
+      <span class="badge ux">UX: 毎朝5サイト巡回 → <b>一目</b></span>
+    </div>
+    <div class="tiles" id="tiles"></div>
+    <div class="verdict">◎ 軽量（差分ポーリング）/ “わざわざ見に行く”を廃止</div>
+  </section>
+
+  <!-- 8 MAP -->
+  <section class="scene" data-s="8">
+    <h1>8. マップ型 — 知識の地図が家</h1>
+    <p class="sub">ホームが検索窓でなく<b>自分の知識マップ</b>。辿るほどノードが育ち、関連は点線で“次に行くべき先”を提案。空間で記憶する。</p>
+    <div class="meta">
+      <span class="badge esc">脱ブラウザ: <b>新規タブ画面→成長する地図</b></span>
+      <span class="badge ux">UX: 「前に調べたあれ」 → <b>位置で即想起</b></span>
+    </div>
+    <div class="map" id="map"><svg id="mapSvg" style="position:absolute;inset:0;pointer-events:none"></svg></div>
+    <p class="mut" style="font-size:12px">点線＝まだ訪れてない関連（クリックで実体化）</p>
+    <div class="verdict">○ 軽量（ノード座標）/ ナビ履歴を地図として育てる</div>
+  </section>
+
+  <!-- 9 FOCUS -->
+  <section class="scene" data-s="9">
+    <h1>9. フォーカス型 — UIが消える没入</h1>
+    <p class="sub">普段はツールバーもタブも<b>完全に消えて本文だけ</b>。操作したい瞬間に意図（上端ホバー）で初めてUIが現れる。読む時間の主役を取り戻す。</p>
+    <div class="meta">
+      <span class="badge esc">脱ブラウザ: <b>常時UI→意図時のみ出現</b></span>
+      <span class="badge ux">UX: 視界の<b>9割が本文</b></span>
+    </div>
+    <p class="mut" style="font-size:12px;margin:-4px 0 8px">↓ 枠の上端にマウスを近づけるとUIが降りてきます</p>
+    <div class="focus" id="focus">
+      <div class="chrome">◀ ▶  ⟳  noctis://article  ★  ⋯</div>
+      <div class="reader">
+        <h2>静けさという機能</h2>
+        <p>情報があふれる時代に、本当に価値があるのは「出さないこと」かもしれない。ツールバー、タブ、通知——それらは本来、読むことの邪魔をしている。</p>
+        <p>このページにはいま、何も無い。文章と、あなただけ。必要になったら、手を伸ばせばいい。それまでは、ただ静かに。</p>
+      </div>
+    </div>
+    <div class="verdict">◎ 超軽量（UI出し入れ）/ ブラウザの“枠”を消す</div>
+  </section>
+
+  <!-- 10 AMBIENT -->
+  <section class="scene" data-s="10">
+    <h1>10. アンビエント型 — 呼べば出る相棒</h1>
+    <p class="sub">普段は時計と静寂だけ。情報は<b>周辺に気配として漂い</b>、触れた／呼んだ時だけ実体化する。常に情報を浴びる生活から降りる。</p>
+    <div class="meta">
+      <span class="badge esc">脱ブラウザ: <b>常時表示→呼び出し式</b></span>
+      <span class="badge ux">UX: 画面を<b>静けさに</b>、必要時0.5秒で召喚</span>
+    </div>
+    <div class="amb" id="amb">
+      <div class="clock" id="ambClock">--:--</div>
+      <input class="amb-in" id="ambIn" placeholder="ここに話しかける… (例: 今日の天気)" />
+      <div class="hint">周りの“気配”をクリックすると実体化します</div>
+    </div>
+    <div class="verdict">◎ 超軽量 / “情報を出さない”を既定値にする</div>
+  </section>
+
+  </div>
+
+<script>
+  const navs=[...document.querySelectorAll('.navbtn')],scenes=[...document.querySelectorAll('.scene')];
+  navs.forEach(n=>n.onclick=()=>{navs.forEach(x=>x.classList.remove('on'));n.classList.add('on');
+    const s=n.dataset.s;scenes.forEach(x=>x.classList.toggle('on',x.dataset.s===s));onShow(s);});
+
+  // 1 intent
+  const p1=document.getElementById('p1');
+  function runIntent(q){
+    const steps=[['🧠','意図を解釈','「最安・航空券+宿」と理解'],['✈','3つの航空サイトを横断','¥18,400 を発見'],['🏨','ホテルを照合','駅前 ¥6,800/泊'],['📦','まとめて提示','合計 ¥32,000・予約直前まで自動入力']];
+    p1.innerHTML='';steps.forEach(([ic,t,r])=>{const d=document.createElement('div');d.className='step';d.innerHTML=`<span class="ic">${ic}</span><span>${t}</span><span class="res">${r}</span>`;p1.appendChild(d);});
+    [...p1.children].forEach((el,i)=>setTimeout(()=>el.classList.add('live'),350+i*550));
+  }
+  document.getElementById('i1').addEventListener('keydown',e=>{if(e.key==='Enter')runIntent(e.target.value);});
+  document.querySelectorAll('#q1 .chip').forEach(c=>c.onclick=()=>{document.getElementById('i1').value=c.textContent;runIntent();});
+
+  // 2 workspace
+  const rooms={
+    '🎵 作曲':[['DAWプロジェクト','再生位置 2:14'],['VST探し','3件カート'],['コード理論','#7th 読みかけ'],['参考曲','▶ 一時停止中']],
+    '💼 確定申告':[['国税庁 e-Tax','入力途中 60%'],['freee 帳簿','12月分'],['領収書フォルダ','42枚'],['メモ','控除の確認']],
+    '✈ 旅行':[['航空券比較','沖縄 ¥18,400'],['ホテル','駅前 仮押さえ'],['現地グルメ','保存12件'],['天気','降水20%']]
+  };
+  const wsTabs=document.getElementById('ws-tabs'),wsGrid=document.getElementById('ws-grid');
+  Object.keys(rooms).forEach((name,i)=>{const t=document.createElement('div');t.className='ws-tab'+(i===0?' on':'');t.textContent=name;t.onclick=()=>{[...wsTabs.children].forEach(x=>x.classList.remove('on'));t.classList.add('on');renderRoom(name);};wsTabs.appendChild(t);});
+  function renderRoom(name){wsGrid.innerHTML='';rooms[name].forEach(([h,s])=>{const c=document.createElement('div');c.className='ws-cell';c.innerHTML=`<h4>${h}</h4><div class="line" style="width:90%"></div><div class="line" style="width:70%"></div><div class="line" style="width:80%"></div><div class="mut" style="margin-top:8px;font-size:12px">${s}</div>`;wsGrid.appendChild(c);});}
+  renderRoom('🎵 作曲');
+
+  // 3 stack
+  const stackData=[['65W GaN充電器 レビュー','tech-review.jp'],['量子もつれ 入門','science.org'],['新作シンセ 無料配布','freevst.com'],['沖縄 2泊3日モデルコース','travel.jp'],['TypeScript 5.x 新機能','dev.to']];
+  let si=0,kept=0,later=0,dropped=0;const deck=document.getElementById('deck'),dCount=document.getElementById('dCount');
+  function renderDeck(){deck.innerHTML='';for(let k=Math.min(si+2,stackData.length-1);k>=si;k--){if(k>=stackData.length)continue;const[t,s]=stackData[k];const off=k-si;const c=document.createElement('div');c.className='scard';c.style.transform=`translateY(${off*10}px) scale(${1-off*.04})`;c.style.zIndex=10-off;c.style.opacity=off>1?.4:1;c.innerHTML=`<div class="src">${s}</div><h3>${t}</h3><p class="mut">…本文プレビュー。残す/あとで/捨てるで次のカードへ。</p>`;deck.appendChild(c);}if(si>=stackData.length){deck.innerHTML='<div class="mut">山札を捌き切りました 🎉 inbox-zero</div>';}}
+  function act(kind){if(si>=stackData.length)return;if(kind==='keep')kept++;if(kind==='later')later++;if(kind==='drop')dropped++;const top=deck.querySelector('.scard');if(top){top.style.transition='.3s';top.style.transform=`translateX(${kind==='drop'?-400:kind==='keep'?400:0}px) translateY(${kind==='later'?-300:0}px) rotate(${kind==='drop'?-12:kind==='keep'?12:0}deg)`;top.style.opacity=0;}si++;setTimeout(()=>{renderDeck();updateCount();},220);}
+  function updateCount(){dCount.innerHTML=`★ 残す ${kept}　🕒 あとで ${later}　✕ 捨てる ${dropped}　／ 残り ${Math.max(0,stackData.length-si)}`;}
+  document.getElementById('dKeep').onclick=()=>act('keep');document.getElementById('dLater').onclick=()=>act('later');document.getElementById('dDrop').onclick=()=>act('drop');
+  renderDeck();updateCount();
+
+  // 4 compare
+  const cmpData=[['SuperWidget Pro','A-Store','¥12,800','在庫あり','★4.2 / 320件','20時間','3.3'],['SuperWidget Pro','B-Mart','¥10,200','残り2点','★4.0 / 88件','18時間','3.1'],['SuperWidget Pro','C-Shop','¥11,500','取寄せ','★4.5 / 540件','22時間','3.5']];
+  const cmp=document.getElementById('cmp');let syncOn=true;
+  function buildCmp(){cmp.innerHTML='';cmpData.forEach(([name,shop,price,stock,rev,bat,w])=>{const p=document.createElement('div');p.className='pane';p.innerHTML=`<div class="bar">🏪 ${shop}</div><div class="body"><b>${name}</b><div class="price">${price}</div><div class="mut">${stock}</div><div style="margin:8px 0">${rev}</div><div style="height:300px;line-height:2.2"><div>🔋 連続 ${bat}</div><div>⚖ 重さ ${w}kg</div><div>🔌 USB-C</div><div>📶 BT 5.3</div><div class="mut">…仕様が続く（スクロールで同期）</div><div style="height:160px"></div>終わり</div></div>`;cmp.appendChild(p);});const bodies=[...cmp.querySelectorAll('.body')];bodies.forEach(b=>b.onscroll=()=>{if(!syncOn)return;bodies.forEach(o=>{if(o!==b)o.scrollTop=b.scrollTop;});});}
+  buildCmp();document.getElementById('syncBtn').onclick=e=>{syncOn=!syncOn;e.target.classList.toggle('act',syncOn);e.target.textContent='🔗 同期スクロール: '+(syncOn?'ON':'OFF');};
+
+  // 5 feed
+  const feedData=[['今','📝','このモックを編集','Noctis'],['14:20','📺','量子もつれ解説','youtube'],['11:05','📄','GaN充電器レビュー','PDF'],['昨日 19:30','🐙','GitHub Issue','github'],['昨日 09:10','✈','沖縄 航空券','travel'],['3日前','🎹','無料シンセDL','freevst'],['先週','📰','AI軽量モデル記事','news']];
+  const feed=document.getElementById('feed'),scrub=document.getElementById('scrub'),scrubLabel=document.getElementById('scrubLabel');
+  function renderFeed(pct){const n=Math.max(1,Math.round(feedData.length*pct/100));feed.innerHTML='';feedData.slice(0,n).forEach(([t,ic,title,src])=>{const d=document.createElement('div');d.className='fitem';d.innerHTML=`<span class="time">${t}</span><span class="dot"></span><div><div>${ic} ${title}</div><div class="mut" style="font-size:12px">${src}</div></div>`;feed.appendChild(d);});scrubLabel.textContent=`遡行: ${feedData[Math.min(n-1,feedData.length-1)][0]} まで表示`;}
+  scrub.oninput=()=>renderFeed(+scrub.value);renderFeed(100);
+
+  // 6 answer
+  const a6=document.getElementById('a6'),aBox6=document.getElementById('aBox6');
+  a6.addEventListener('keydown',e=>{if(e.key!=='Enter')return;aBox6.innerHTML='<span class="mut">解釈中…</span>';setTimeout(()=>{aBox6.innerHTML=`<div class="txt"><b>65W</b>はノートPCも充電できる出力。<b>100W</b>はより高性能なPCや複数機器の同時給電向け。ケーブルも100W対応（5A/eMarker）が必要です。<br><span class="mut">スマホだけなら65Wで十分、MacBook Pro 16\\"なら100W推奨。</span></div><div class="sources"><span class="schip">🔗 USB-IF 公式仕様</span><span class="schip">🔗 tech-review.jp</span><span class="schip">🔗 メーカーFAQ</span></div>`;},500);});
+
+  // 7 glance
+  const tilesData=[['💴 為替 USD/JPY','157.20','+0.4%','up',true],['📦 欲しい充電器','¥10,200','在庫復活！','up',true],['📈 保有株','¥412,000','-1.2%','down',false],['☁ 天気','27°','夕方 雨','',false],['🐙 GitHub PR','3件','レビュー待ち','up',true],['🎫 ライブ抽選','結果','明日10時','',false]];
+  const tiles=document.getElementById('tiles');
+  tilesData.forEach(([h,big,delta,dir,pulse])=>{const t=document.createElement('div');t.className='tile';t.innerHTML=`${pulse?'<span class="pulse"></span>':''}<h4>${h}</h4><div class="big">${big}</div><div class="delta ${dir}">${delta}</div>`;tiles.appendChild(t);});
+
+  // 8 map
+  const map=document.getElementById('map'),mapSvg=document.getElementById('mapSvg');
+  const mnodes=[['拡散モデル',50,42,'hub'],['arXiv論文',24,20,''],['実装コード',76,22,''],['画像生成',80,66,''],['動画への応用',46,80,'ghost'],['高速化手法',20,66,'ghost']];
+  const medges=[[0,1],[0,2],[0,3],[0,4],[0,5],[2,3]];
+  function placeMap(){const W=map.clientWidth,H=map.clientHeight;mapSvg.innerHTML=medges.map(([a,b])=>{const A=mnodes[a],B=mnodes[b];const ghost=A[3]==='ghost'||B[3]==='ghost';return `<line x1="${A[1]/100*W}" y1="${A[2]/100*H}" x2="${B[1]/100*W}" y2="${B[2]/100*H}" stroke="${ghost?'#3a3550':'#2b3550'}" stroke-width="1.5" stroke-dasharray="${ghost?'4 4':'0'}"/>`}).join('');}
+  function buildMap(){[...map.querySelectorAll('.mnode')].forEach(n=>n.remove());mnodes.forEach((n,idx)=>{const el=document.createElement('div');el.className='mnode '+(n[3]||'');el.textContent=n[0];el.style.left=n[1]+'%';el.style.top=n[2]+'%';el.onclick=()=>{if(el.classList.contains('ghost')){el.classList.remove('ghost');mnodes[idx][3]='';placeMap();}};map.appendChild(el);});placeMap();}
+  buildMap();
+
+  // 9 focus
+  const focus=document.getElementById('focus');
+  focus.addEventListener('mousemove',e=>{const r=focus.getBoundingClientRect();focus.classList.toggle('show',e.clientY-r.top<54);});
+  focus.addEventListener('mouseleave',()=>focus.classList.remove('show'));
+
+  // 10 ambient
+  const amb=document.getElementById('amb'),ambClock=document.getElementById('ambClock'),ambIn=document.getElementById('ambIn');
+  function tick(){const d=new Date();ambClock.textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
+  tick();setInterval(tick,1000);
+  const ambWisps=['🎵 新着3','📩 1件','🌧 夕方 雨','📈 +0.4%','🔔 21時 予定'];let ambBuilt=false;
+  function buildAmb(){if(ambBuilt)return;ambBuilt=true;ambWisps.forEach((w,i)=>{const el=document.createElement('div');el.className='wisp';el.textContent=w;el.style.left=(12+Math.random()*70)+'%';el.style.top=(12+Math.random()*55)+'%';el.onclick=()=>{el.textContent=w+' →（実体化）';el.style.opacity=1;el.style.background='#1d2434';};amb.appendChild(el);setTimeout(()=>el.classList.add('show'),400+i*500);});}
+  ambIn.addEventListener('keydown',e=>{if(e.key==='Enter'){const v=ambIn.value;ambIn.value='';const el=document.createElement('div');el.className='wisp show';el.textContent='💬 '+v+' → 27°/夕方雨';el.style.left='28%';el.style.top='30%';el.style.opacity=1;amb.appendChild(el);}});
+
+  function onShow(s){if(s==='10')buildAmb();if(s==='8')setTimeout(placeMap,60);if(s==='5')renderFeed(+scrub.value);}
+  window.addEventListener('resize',()=>{placeMap();});
+</script>
+</body>
+</html>

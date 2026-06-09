@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Secure Browser — 振り切りUIコンセプト K〜V（動く版）</title>
+<style>
+  :root{
+    --bg:#05050d; --panel:#12122a; --line:#2a2a4a; --txt:#eaeaff; --sub:#9a9ac8;
+    --accent:#7c5cff; --accent2:#00e0ff; --live:#ff4d6d; --good:#37d99e; --gold:#ffd166;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:var(--bg);color:var(--txt);font-family:"Segoe UI","Hiragino Kaku Gothic ProN",system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+  .top{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:rgba(8,8,18,.7);backdrop-filter:blur(14px);position:relative;z-index:50}
+  .top .dot{width:9px;height:9px;border-radius:50%;background:var(--live);box-shadow:0 0 12px var(--live)}
+  .top h1{font-size:14px;font-weight:700;letter-spacing:.4px}
+  .tabs{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+  .tabs button{background:var(--panel);color:var(--sub);border:1px solid var(--line);padding:6px 10px;border-radius:10px;font-size:12px;cursor:pointer;font-weight:600;transition:.15s}
+  .tabs button:hover{color:var(--txt);border-color:var(--accent)}
+  .tabs button.active{background:linear-gradient(135deg,var(--live),#ff8aa0);color:#fff;border-color:transparent;box-shadow:0 4px 18px rgba(255,77,109,.4)}
+  .caption{padding:8px 16px;font-size:12px;color:var(--sub);border-bottom:1px solid var(--line);background:rgba(0,0,0,.25)}
+  .caption b{color:var(--live)}
+  .stage{position:relative;height:calc(100vh - 84px);overflow:hidden}
+  .screen{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .3s}
+  .screen.active{opacity:1;pointer-events:auto}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .label{position:absolute;left:18px;top:14px;font-size:12px;color:var(--sub);background:rgba(8,8,18,.6);padding:5px 10px;border-radius:8px;border:1px solid var(--line);z-index:5}
+  .badge{position:absolute;background:var(--live);border-radius:6px;padding:2px 7px;font-size:10px;font-weight:800;letter-spacing:.5px}
+
+  /* M Garden (CSS) */
+  #M{background:linear-gradient(180deg,#0a1a2a 0%,#0a2018 60%,#06140e 100%)}
+  #M .ground{position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(180deg,#123,#061)}
+  .plant{position:absolute;bottom:30%;transform-origin:bottom center;animation:sway 4s ease-in-out infinite}
+  @keyframes sway{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+  .stem{width:6px;background:linear-gradient(#2a7,#063);margin:0 auto;border-radius:3px;animation:grow 3s ease-out both}
+  @keyframes grow{from{height:0}to{height:var(--h)}}
+  .bloom{width:54px;height:54px;border-radius:50%;margin:-20px auto 0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#031;box-shadow:0 0 24px rgba(255,255,255,.15);animation:pop .6s .8s both}
+  @keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+
+  /* O Tunnel (CSS) */
+  #O{background:radial-gradient(circle at 50% 50%,#1a1140,#05050d 70%);perspective:600px}
+  #O .ring{position:absolute;left:50%;top:50%;border:2px solid var(--accent);border-radius:18px;transform:translate(-50%,-50%);animation:zoom 3s linear infinite;opacity:0}
+  @keyframes zoom{0%{width:40px;height:26px;opacity:0}20%{opacity:1}100%{width:1400px;height:900px;opacity:0}}
+  #O .core{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:240px;height:150px;border-radius:16px;overflow:hidden;box-shadow:0 0 60px var(--accent);z-index:3;background:linear-gradient(135deg,#7a2a4a,#b05a90);display:flex;align-items:center;justify-content:center;font-weight:800}
+
+  /* R DJ mixer (CSS) */
+  #R{background:linear-gradient(135deg,#0c0c1c,#16121f)}
+  #R .deck{position:absolute;top:16%;width:230px;height:230px;border-radius:50%;border:8px solid #222;background:repeating-radial-gradient(circle,#111 0 6px,#1a1a1a 6px 8px);box-shadow:0 0 40px rgba(0,0,0,.6)}
+  #R .deck::after{content:"";position:absolute;inset:42%;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2))}
+  #R .deck.spin{animation:spin 2.4s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #R .deck.L{left:9%}#R .deck.R{right:9%}
+  #R .deckname{position:absolute;top:6%;font-size:13px;font-weight:700;color:var(--sub)}
+  #R .deckname.L{left:14%}#R .deckname.R{right:13%}
+  #R .fader{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);width:260px;height:8px;border-radius:4px;background:var(--line)}
+  #R .fader .knob{position:absolute;top:-9px;width:26px;height:26px;border-radius:7px;background:linear-gradient(var(--accent),#5a3ad0);box-shadow:0 4px 12px rgba(0,0,0,.5);animation:slide 4s ease-in-out infinite}
+  @keyframes slide{0%,100%{left:0}50%{left:234px}}
+  #R .cf{position:absolute;left:50%;bottom:11%;transform:translateX(-50%);font-size:11px;color:var(--sub)}
+
+  /* S Memory palace (CSS 3D) */
+  #S{background:#06060f;perspective:900px}
+  #S .room{position:absolute;left:50%;top:50%;width:60vw;height:60vh;transform:translate(-50%,-50%) rotateX(4deg);transform-style:preserve-3d}
+  #S .wall{position:absolute;inset:0;border:2px solid var(--line)}
+  #S .back{transform:translateZ(-260px);background:linear-gradient(#10102a,#0a0a1e);display:flex;align-items:center;justify-content:center}
+  #S .door{position:absolute;width:90px;height:150px;border-radius:8px 8px 0 0;background:linear-gradient(#1c1c3a,#10102a);border:2px solid var(--accent);display:flex;align-items:flex-end;justify-content:center;padding-bottom:10px;font-size:11px;color:var(--sub);box-shadow:0 0 30px rgba(124,92,255,.25)}
+  #S .floor{position:absolute;left:0;right:0;bottom:0;height:260px;transform:rotateX(90deg);transform-origin:bottom;background:repeating-linear-gradient(90deg,#0d0d22 0 40px,#10102a 40px 41px)}
+
+  /* U Fog */
+  #U{background:#080810}
+  #U .item{position:absolute;width:180px;border-radius:14px;overflow:hidden;background:var(--panel);border:1px solid var(--line);filter:blur(8px) brightness(.5);opacity:.5;transition:.4s}
+  #U .item:hover{filter:none;opacity:1;transform:scale(1.05);box-shadow:0 20px 50px rgba(0,0,0,.6)}
+  #U .item .t{height:104px}
+  #U .item .m{padding:8px 10px;font-size:12px;font-weight:600}
+  #U .fog{position:absolute;inset:0;background:radial-gradient(circle at 50% 60%,transparent 0,rgba(8,8,16,.75) 70%);pointer-events:none}
+  #U .hint{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);color:var(--sub);font-size:12px}
+
+  /* V Zen */
+  #V{background:radial-gradient(circle at 50% 40%,#14122a,#05050d 70%)}
+  #V .card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,70%);height:58%;border-radius:22px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:breathe 6s ease-in-out infinite}
+  @keyframes breathe{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.015)}}
+  #V .card .cap{position:absolute;left:0;right:0;bottom:0;padding:18px;font-size:15px;font-weight:700;background:linear-gradient(transparent,rgba(0,0,0,.7))}
+  #V .dots{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);display:flex;gap:10px}
+  #V .dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}
+  #V .dots i.on{background:var(--accent);transform:scale(1.4)}
+  #V .swipe{position:absolute;right:8%;top:50%;color:var(--sub);font-size:12px}
+
+  .thumb{background:linear-gradient(135deg,#3a2a7a,#1b6fb0)}
+  .yt{background:linear-gradient(135deg,#7a2a4a,#b05a90)}
+  .sp{background:linear-gradient(135deg,#1d6b3a,#37d99e)}
+  .doc{background:linear-gradient(135deg,#2a407a,#5a8ad0)}
+  .news{background:linear-gradient(135deg,#6a4a1a,#d0a050)}
+</style>
+</head>
+<body>
+  <div class="top">
+    <span class="dot"></span><h1>Secure Browser — 振り切りUIコンセプト（動く版）</h1>
+    <div class="tabs" id="tabs"></div>
+  </div>
+  <div class="caption" id="caption"></div>
+  <div class="stage" id="stage">
+    <section class="screen" id="K"><div class="label">K：細胞 / 生命体 — よく見るタブが育ち、似たものは融合、全体が呼吸</div><canvas></canvas></section>
+    <section class="screen" id="L"><div class="label">L：アクアリウム — タブは魚。再生中は元気に泳ぎ、放置は底で眠る</div><canvas></canvas></section>
+    <section class="screen" id="M">
+      <div class="label">M：庭 — 訪問するほど木や花に育つ。ブックマークは咲いた花</div>
+      <div class="ground"></div>
+      <div class="plant" style="left:24%"><div class="stem" style="--h:150px"></div><div class="bloom yt">YT</div></div>
+      <div class="plant" style="left:44%;animation-delay:.5s"><div class="stem" style="--h:200px;animation-delay:.3s"></div><div class="bloom sp">♪</div></div>
+      <div class="plant" style="left:62%;animation-delay:1s"><div class="stem" style="--h:120px;animation-delay:.6s"></div><div class="bloom doc">Doc</div></div>
+      <div class="plant" style="left:78%;animation-delay:.3s"><div class="stem" style="--h:170px;animation-delay:.9s"></div><div class="bloom news">News</div></div>
+    </section>
+    <section class="screen" id="N"><div class="label">N：重力場 — 重要/再生中ほど中心に沈み、軽いタブは外周を漂う。弾くと飛ぶ</div><canvas></canvas></section>
+    <section class="screen" id="O">
+      <div class="label">O：トンネル/ワープ — 切替はポータルをくぐる。文脈が奥行きに</div>
+      <div class="ring"></div><div class="ring" style="animation-delay:.6s"></div><div class="ring" style="animation-delay:1.2s"></div><div class="ring" style="animation-delay:1.8s"></div><div class="ring" style="animation-delay:2.4s"></div>
+      <div class="core">▶ 電信柱ちゃん</div>
+    </section>
+    <section class="screen" id="P"><div class="label">P：星座 — 調べ物が星座に。訪れたページを線でつなぎ、夜空に保存</div><canvas></canvas></section>
+    <section class="screen" id="Q"><div class="label">Q：ライブ・ビジュアライザー — 鳴っている音にUI・弾幕・背景が反応</div><canvas></canvas></section>
+    <section class="screen" id="R">
+      <div class="label">R：DJミキサー — タブ=トラック。クロスフェードで行き来、音をミックス</div>
+      <div class="deckname L">▶ YouTube Live</div><div class="deck L spin"></div>
+      <div class="deckname R">♪ Spotify</div><div class="deck R spin" style="animation-duration:3.2s"></div>
+      <div class="fader"><div class="knob"></div></div>
+      <div class="cf">◀ CROSSFADE ▶</div>
+    </section>
+    <section class="screen" id="S">
+      <div class="label">S：記憶の宮殿 — トピックごとの部屋をドアで巡る。見たページは家具に</div>
+      <div class="room">
+        <div class="wall back">配信ルーム<br><br></div>
+        <div class="floor"></div>
+        <div class="door" style="left:6%;top:30%">音楽部屋へ</div>
+        <div class="door" style="right:6%;top:30%">作業部屋へ</div>
+      </div>
+    </section>
+    <section class="screen" id="T"><div class="label">T：オートマインドマップ — AIが閲覧をリアルタイムで思考マップに描く</div><canvas></canvas></section>
+    <section class="screen" id="U">
+      <div class="label">U：霧 — 通常は何も無い霧。意図に応じて浮かび上がり、用が済むと還る（ホバーで出現）</div>
+      <div class="item" style="left:20%;top:24%"><div class="t yt"></div><div class="m">▶ 電信柱ちゃん 配信</div></div>
+      <div class="item" style="left:46%;top:40%"><div class="t sp"></div><div class="m">♪ Spotify</div></div>
+      <div class="item" style="left:66%;top:22%"><div class="t doc"></div><div class="m">設計メモ Docs</div></div>
+      <div class="item" style="left:38%;top:62%"><div class="t news"></div><div class="m">ニュース</div></div>
+      <div class="fog"></div>
+      <div class="hint">マウスを近づけると霧から浮かび上がる</div>
+    </section>
+    <section class="screen" id="V">
+      <div class="label">V：禅 / 一枚集中 — 常に1枚だけ。スワイプで次へ。余白と呼吸で構成</div>
+      <div class="card yt"><span class="badge" style="left:18px;top:18px">LIVE</span><div class="cap">▶ 電信柱ちゃん 初配信 — RIOT MUSIC</div></div>
+      <div class="swipe">スワイプで次へ →</div>
+      <div class="dots"><i></i><i class="on"></i><i></i><i></i></div>
+    </section>
+  </div>
+
+<script>
+const CONCEPTS=[
+ ['K','細胞/生命体','タブが<b>生きた細胞</b>。よく見るほど育ち、似たものは融合、全体が呼吸する。'],
+ ['L','アクアリウム','タブは<b>魚</b>。再生中は元気に泳ぎ、放置は底で眠る。注意=餌。'],
+ ['M','庭','訪問するほどサイトが<b>木や花に育つ</b>。ブックマークは咲いた花、季節で景色が変わる。'],
+ ['N','重力場','重要/再生中ほど<b>中心に沈む</b>。指で弾くと慣性で飛ぶ。整理が物理で勝手に起こる。'],
+ ['O','トンネル/ワープ','切替は<b>ポータルをくぐる</b>演出。前後の文脈が奥行きとして見える3Dの旅。'],
+ ['P','星座','調べ物がひとつの<b>星座</b>に。ページを星にして線で結び、夜空に保存。'],
+ ['Q','ライブ・ビジュアライザー','画面全体が<b>鳴っている音に反応</b>して脈動。弾幕がそのまま音楽ビジュアライザーに。'],
+ ['R','DJミキサー','タブ=トラック。<b>クロスフェード</b>で行き来、音をミックス。完全オーディオファースト。'],
+ ['S','記憶の宮殿','ブラウザが建物。トピックごとの<b>部屋</b>をドアで巡る空間記憶ブラウザ。'],
+ ['T','オートマインドマップ','AIが閲覧を<b>リアルタイムで思考マップ</b>に。今日の思考の形が見える。'],
+ ['U','霧/アンビエント','通常は<b>何も無い霧</b>。意図に応じて浮かび上がり、用が済むと還る。世界一UIが無い。'],
+ ['V','禅/一枚集中','常に<b>1枚だけ</b>。スワイプで次へ。余白・呼吸・間で構成する瞑想的ブラウザ。'],
+];
+const tabs=document.getElementById('tabs'),caption=document.getElementById('caption');
+let raf=null, current='K';
+function stopRAF(){ if(raf){cancelAnimationFrame(raf);raf=null;} }
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===id));
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.id===id));
+  const c=CONCEPTS.find(x=>x[0]===id); caption.innerHTML='<b>'+c[0]+'：'+c[1]+'</b> &nbsp; '+c[2];
+  current=id; stopRAF(); start(id);
+}
+CONCEPTS.forEach(c=>{const b=document.createElement('button');b.dataset.id=c[0];b.textContent=c[0]+' '+c[1];b.onclick=()=>show(c[0]);tabs.appendChild(b);});
+window.addEventListener('keydown',e=>{const ids=CONCEPTS.map(c=>c[0]);const cur=ids.indexOf(current);if(e.key==='ArrowRight')show(ids[(cur+1)%ids.length]);if(e.key==='ArrowLeft')show(ids[(cur-1+ids.length)%ids.length]);});
+
+function cv(id){const c=document.querySelector('#'+id+' canvas');const r=c.getBoundingClientRect();c.width=r.width;c.height=r.height;return [c,c.getContext('2d'),r.width,r.height];}
+const PAL=['#7c5cff','#00e0ff','#37d99e','#ff4d6d','#ffd166','#ff8aa0','#5a8ad0'];
+
+function start(id){
+  if(id==='K') animCells();
+  else if(id==='L') animAqua();
+  else if(id==='N') animGravity();
+  else if(id==='P') animConstellation();
+  else if(id==='Q') animVisualizer();
+  else if(id==='T') animMindmap();
+}
+
+// K cells
+function animCells(){
+  const [c,x,W,H]=cv('K');
+  const names=['YouTube','Spotify','Docs','News','Wiki','GitHub','X'];
+  const cells=names.map((n,i)=>({n,x:Math.random()*W,y:Math.random()*H,r:30+Math.random()*40,vx:(Math.random()-.5)*.4,vy:(Math.random()-.5)*.4,c:PAL[i%PAL.length],ph:Math.random()*6}));
+  function loop(t){
+    x.clearRect(0,0,W,H);
+    cells.forEach(o=>{
+      o.x+=o.vx;o.y+=o.vy;if(o.x<o.r||o.x>W-o.r)o.vx*=-1;if(o.y<o.r||o.y>H-o.r)o.vy*=-1;
+      const br=o.r+Math.sin(t/700+o.ph)*5;
+      const g=x.createRadialGradient(o.x,o.y,2,o.x,o.y,br);
+      g.addColorStop(0,o.c);g.addColorStop(1,'rgba(10,10,30,.05)');
+      x.fillStyle=g;x.beginPath();x.arc(o.x,o.y,br,0,7);x.fill();
+      x.fillStyle='#fff';x.font='12px sans-serif';x.textAlign='center';x.fillText(o.n,o.x,o.y+4);
+    });
+    if(current==='K')raf=requestAnimationFrame(loop);
+  }
+  raf=requestAnimationFrame(loop);
+}
+
+// L aquarium
+function animAqua(){
+  const [c,x,W,H]=cv('L');
+  const fish=[];for(let i=0;i<7;i++)fish.push({x:Math.random()*W,y:Math.random()*H*.8+H*.1,s:(Math.random()<.5?1:-1)*(.6+Math.random()*1.2),y0:Math.random()*H,c:PAL[i%PAL.length],sz:14+Math.random()*16,ph:Math.random()*6,n:['YT','Sp','Doc','News','Wiki','Git','X'][i]});
+  function loop(t){
+    const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#06283a');g.addColorStop(1,'#021016');x.fillStyle=g;x.fillRect(0,0,W,H);
+    for(let b=0;b<22;b++){const bx=(b*61+t*.02)%W,by=H-((t*.05+b*80)%H);x.fillStyle='rgba(150,220,255,.12)';x.beginPath();x.arc(bx,by,2+(b%3),0,7);x.fill();}
+    fish.forEach(f=>{f.x+=f.s;if(f.x<-40)f.x=W+40;if(f.x>W+40)f.x=-40;const yy=f.y+Math.sin(t/600+f.ph)*14;
+      x.save();x.translate(f.x,yy);if(f.s<0)x.scale(-1,1);
+      x.fillStyle=f.c;x.beginPath();x.ellipse(0,0,f.sz,f.sz*.5,0,0,7);x.fill();
+      x.beginPath();x.moveTo(-f.sz,0);x.lineTo(-f.sz-12,-8);x.lineTo(-f.sz-12,8);x.fill();
+      x.restore();
+      x.fillStyle='#cfeaff';x.font='10px sans-serif';x.textAlign='center';x.fillText(f.n,f.x,yy-f.sz*.7);
+    });
+    if(current==='L')raf=requestAnimationFrame(loop);
+  }
+  raf=requestAnimationFrame(loop);
+}
+
+// N gravity
+function animGravity(){
+  const [c,x,W,H]=cv('N');const cx=W/2,cy=H/2;
+  const items=[{n:'▶ YouTube',m:5,c:'#ff4d6d'},{n:'♪ Spotify',m:4,c:'#37d99e'},{n:'Docs',m:2,c:'#5a8ad0'},{n:'News',m:1.4,c:'#d0a050'},{n:'Wiki',m:1.2,c:'#7c5cff'},{n:'GitHub',m:1,c:'#00e0ff'},{n:'X',m:.8,c:'#ff8aa0'}];
+  items.forEach((o,i)=>{const a=i/items.length*7;const d=120+(6-o.m)*40;o.x=cx+Math.cos(a)*d;o.y=cy+Math.sin(a)*d;o.vx=0;o.vy=0;o.r=14+o.m*5;});
+  function loop(){
+    x.clearRect(0,0,W,H);
+    x.fillStyle='rgba(124,92,255,.06)';x.beginPath();x.arc(cx,cy,90,0,7);x.fill();
+    items.forEach(o=>{const dx=cx-o.x,dy=cy-o.y,dist=Math.hypot(dx,dy)||1;const f=(o.m*0.06)/(dist*0.01);o.vx+=dx/dist*f*0.02;o.vy+=dy/dist*f*0.02;o.vx*=.96;o.vy*=.96;o.x+=o.vx;o.y+=o.vy;
+      x.fillStyle=o.c;x.beginPath();x.arc(o.x,o.y,o.r,0,7);x.fill();
+      x.fillStyle='#fff';x.font='11px sans-serif';x.textAlign='center';x.fillText(o.n,o.x,o.y+o.r+14);
+    });
+    if(current==='N')raf=requestAnimationFrame(loop);
+  }
+  raf=requestAnimationFrame(loop);
+}
+
+// P constellation
+function animConstellation(){
+  const [c,x,W,H]=cv('P');
+  const stars=[];for(let i=0;i<9;i++)stars.push({x:80+Math.random()*(W-160),y:60+Math.random()*(H-120),tw:Math.random()*6,n:['YouTube','関連','Wiki','ブログ','Spotify','Docs','News','まとめ','X'][i]});
+  const path=[0,1,2,3];const path2=[0,4,5];
+  function loop(t){
+    x.fillStyle='#05060f';x.fillRect(0,0,W,H);
+    for(let i=0;i<80;i++){const sx=(i*97)%W,sy=(i*53)%H;x.fillStyle='rgba(255,255,255,'+(0.05+0.05*Math.sin(t/600+i))+')';x.fillRect(sx,sy,1.5,1.5);}
+    x.strokeStyle='rgba(124,92,255,.7)';x.lineWidth=2;
+    [path,path2].forEach(p=>{x.beginPath();p.forEach((idx,k)=>{const s=stars[idx];k?x.lineTo(s.x,s.y):x.moveTo(s.x,s.y);});x.stroke();});
+    stars.forEach((s,i)=>{const r=4+Math.sin(t/300+s.tw)*1.5;x.fillStyle=i===0?'#ff4d6d':'#cfe';x.shadowBlur=14;x.shadowColor=i===0?'#ff4d6d':'#9cf';x.beginPath();x.arc(s.x,s.y,r,0,7);x.fill();x.shadowBlur=0;
+      x.fillStyle='#aab';x.font='11px sans-serif';x.textAlign='center';x.fillText(s.n,s.x,s.y-12);});
+    if(current==='P')raf=requestAnimationFrame(loop);
+  }
+  raf=requestAnimationFrame(loop);
+}
+
+// Q visualizer
+function animVisualizer(){
+  const [c,x,W,H]=cv('Q');const N=48;const dan=['草ｗｗ','かわいい','初配信おめ🎉','神回','うますぎ','ぽぽ'];
+  const parts=dan.map((d,i)=>({d,x:Math.random()*W,y:40+i*36,s:1+Math.random()*2,c:PAL[i%PAL.length]}));
+  function loop(t){
+    x.fillStyle='rgba(8,6,20,.35)';x.fillRect(0,0,W,H);
+    const bass=Math.abs(Math.sin(t/300));
+    for(let i=0;i<N;i++){const h=(Math.sin(t/200+i*.5)*.5+.5)*(H*.4)*(0.4+bass);const bx=i*(W/N);const hue=(i/N*360+t/20)%360;x.fillStyle='hsl('+hue+',90%,60%)';x.fillRect(bx,H-h,W/N-2,h);x.globalAlpha=.3;x.fillRect(bx,0,W/N-2,h*.6);x.globalAlpha=1;}
+    x.save();x.translate(W/2,H/2);const pr=80+bass*40;x.strokeStyle='rgba(255,255,255,'+(0.2+bass*0.5)+')';x.lineWidth=3;x.beginPath();x.arc(0,0,pr,0,7);x.stroke();x.fillStyle='#fff';x.font='700 18px sans-serif';x.textAlign='center';x.fillText('♪ 電信柱ちゃん',0,5);x.restore();
+    parts.forEach(p=>{p.x-=p.s*(1+bass);if(p.x<-80)p.x=W+40;x.fillStyle=p.c;x.font='700 18px sans-serif';x.textAlign='left';x.fillText(p.d,p.x,p.y);});
+    if(current==='Q')raf=requestAnimationFrame(loop);
+  }
+  raf=requestAnimationFrame(loop);
+}
+
+// T mindmap
+function animMindmap(){
+  const [c,x,W,H]=cv('T');const cx=W/2,cy=H/2;
+  const root={n:'電信柱ちゃん',x:cx,y:cy};
+  const kids=[{n:'初配信',a:-1.2},{n:'RIOT MUSIC',a:-.2},{n:'無原唱',a:.6},{n:'歌枠',a:1.5},{n:'関連VTuber',a:2.6},{n:'Spotify',a:3.6}];
+  kids.forEach(k=>{k.gx=cx+Math.cos(k.a)*200;k.gy=cy+Math.sin(k.a)*150;k.p=0;});
+  let i=0,timer=0;
+  function loop(t){
+    x.fillStyle='#070712';x.fillRect(0,0,W,H);
+    timer++;if(timer%50===0&&i<kids.length)i++;
+    x.lineWidth=2;
+    kids.forEach((k,idx)=>{if(idx<i){k.p=Math.min(1,k.p+0.04);}const ex=cx+(k.gx-cx)*k.p,ey=cy+(k.gy-cy)*k.p;if(k.p>0){x.strokeStyle='rgba(0,224,255,.5)';x.beginPath();x.moveTo(cx,cy);x.lineTo(ex,ey);x.stroke();x.fillStyle=PAL[idx%PAL.length];x.beginPath();x.arc(ex,ey,8+k.p*4,0,7);x.fill();x.fillStyle='#cfe';x.font='12px sans-serif';x.textAlign='center';x.fillText(k.n,ex,ey-16);}});
+    x.fillStyle='#ff4d6d';x.shadowBlur=18;x.shadowColor='#ff4d6d';x.beginPath();x.arc(cx,cy,16,0,7);x.fill();x.shadowBlur=0;
+    x.fillStyle='#fff';x.font='700 13px sans-serif';x.textAlign='center';x.fillText(root.n,cx,cy+34);
+    if(current==='T')raf=requestAnimationFrame(loop);
+  }
+  raf=requestAnimationFrame(loop);
+}
+
+window.addEventListener('resize',()=>{if(['K','L','N','P','Q','T'].includes(current)){stopRAF();start(current);}});
+show('K');
+</script>
+</body>
+</html>

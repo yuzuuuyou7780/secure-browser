@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Secure Browser — Aurora v2 プロトタイプ</title>
+<style>
+  :root{
+    --bg:#06060f; --panel:#13132a; --panel2:#1b1b38; --line:#2a2a4a; --txt:#eaeaff; --sub:#9a9ac8;
+    --accent:#7c5cff; --accent2:#00e0ff; --live:#ff4d6d; --good:#37d99e;
+    --chrome:52px; --np:72px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:
+      radial-gradient(1200px 700px at 12% -10%, #241654 0%, transparent 55%),
+      radial-gradient(1000px 600px at 100% 110%, #08344a 0%, transparent 50%),
+      var(--bg);
+    color:var(--txt); font-family:"Segoe UI","Hiragino Kaku Gothic ProN",system-ui,sans-serif;
+    overflow:hidden; -webkit-font-smoothing:antialiased; user-select:none;
+  }
+
+  /* ===== top chrome: always-on search bar ===== */
+  .chrome{position:fixed;top:0;left:0;right:0;height:var(--chrome);display:flex;align-items:center;gap:12px;padding:0 16px;z-index:50;
+    background:rgba(8,8,18,.55);backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:14px;letter-spacing:.3px;white-space:nowrap}
+  .brand .o{width:11px;height:11px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 0 14px var(--accent)}
+  .nav{display:flex;gap:4px}
+  .nav button{width:30px;height:30px;border-radius:8px;background:transparent;border:1px solid transparent;color:var(--sub);cursor:pointer;font-size:14px}
+  .nav button:hover{background:var(--panel2);color:#fff}
+  .search{flex:1;max-width:760px;margin:0 auto;display:flex;align-items:center;gap:10px;background:rgba(20,20,40,.6);border:1px solid var(--line);border-radius:11px;padding:8px 14px;font-size:13px;color:var(--sub);cursor:text;transition:.15s}
+  .search:hover{border-color:var(--accent)}
+  .search .lock{color:var(--good);font-size:12px}
+  .search .k{margin-left:auto;border:1px solid var(--line);border-radius:6px;padding:1px 7px;font-size:11px;color:var(--txt);background:#0c0c1c}
+  .act{display:flex;gap:8px}
+  .act button{width:34px;height:34px;border-radius:10px;background:rgba(20,20,40,.5);border:1px solid var(--line);color:var(--sub);font-size:14px;cursor:pointer;transition:.15s}
+  .act button:hover{color:#fff;border-color:var(--accent)}
+  .act button.on{background:linear-gradient(135deg,var(--accent),#a98bff);color:#fff;border-color:transparent}
+
+  /* ===== big page area ===== */
+  .page{position:fixed;left:0;right:0;top:var(--chrome);bottom:var(--np);overflow:hidden}
+  .page .view{position:absolute;inset:0;opacity:0;transition:opacity .35s;display:flex;align-items:center;justify-content:center}
+  .page .view.active{opacity:1}
+  .page .view .ph{position:absolute;inset:0}
+  .page .view .live{position:absolute;left:18px;top:14px;background:var(--live);border-radius:7px;padding:3px 10px;font-size:11px;font-weight:800;letter-spacing:.5px;box-shadow:0 0 16px rgba(255,77,109,.6)}
+  .page .view .big{position:relative;z-index:2;text-align:center}
+  .page .view .big .pl{width:96px;height:96px;border-radius:50%;background:rgba(10,10,20,.5);display:flex;align-items:center;justify-content:center;font-size:34px;margin:0 auto 14px;backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.25)}
+  .page .view .big h2{font-size:22px;font-weight:800;text-shadow:0 2px 20px rgba(0,0,0,.6)}
+  .page .view .big p{color:rgba(255,255,255,.8);margin-top:6px;font-size:13px}
+
+  /* ===== bottom-edge switcher (coverflow), hidden until hover ===== */
+  .dockzone{position:fixed;left:0;right:0;bottom:var(--np);height:46px;z-index:45}
+  .switcher{position:fixed;left:0;right:0;bottom:var(--np);height:300px;z-index:44;
+    perspective:1500px;pointer-events:none;
+    transform:translateY(290px);transition:transform .32s cubic-bezier(.2,.8,.2,1);
+    background:linear-gradient(180deg,transparent,rgba(6,6,15,.6) 40%,rgba(6,6,15,.92))}
+  .switcher.up{transform:translateY(0);pointer-events:auto}
+  .switcher .grab{position:absolute;left:50%;top:8px;transform:translateX(-50%);width:46px;height:5px;border-radius:3px;background:var(--line)}
+  .track{position:absolute;left:50%;top:140px;transform-style:preserve-3d;will-change:transform}
+  .card{position:absolute;left:0;top:0;width:300px;height:172px;margin-left:-150px;margin-top:-86px;
+    border-radius:16px;overflow:hidden;background:var(--panel);border:1px solid var(--line);
+    box-shadow:0 30px 70px rgba(0,0,0,.6);will-change:transform;cursor:pointer}
+  .card .m{position:absolute;inset:0}
+  .card .g{position:absolute;left:0;right:0;bottom:0;padding:10px 12px;display:flex;align-items:flex-end;gap:10px;
+    background:linear-gradient(transparent,rgba(5,5,15,.85))}
+  .card .ttl{flex:1;font-size:13px;font-weight:700;line-height:1.25}
+  .card .ttl small{display:block;color:var(--sub);font-weight:500;margin-top:2px;font-size:11px}
+  .card .lv{position:absolute;left:10px;top:10px;background:var(--live);border-radius:5px;padding:1px 7px;font-size:9px;font-weight:800}
+  .card .pin{position:absolute;right:10px;top:8px;font-size:13px;opacity:.85}
+  .card.center{box-shadow:0 36px 90px rgba(124,92,255,.5),0 0 0 1px rgba(124,92,255,.45)}
+  /* volume ring */
+  .vring{position:relative;width:40px;height:40px;flex:0 0 40px;cursor:pointer}
+  .vring svg{transform:rotate(-90deg)}
+  .vring .ic{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px}
+
+  /* ===== now playing bar (always) ===== */
+  .np{position:fixed;left:0;right:0;bottom:0;height:var(--np);display:flex;align-items:center;gap:16px;padding:0 18px;z-index:48;
+    background:rgba(8,8,18,.82);backdrop-filter:blur(18px);border-top:1px solid var(--line)}
+  .np .cover{width:48px;height:48px;border-radius:10px;flex:0 0 48px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+  .np .meta{min-width:150px}
+  .np .meta b{font-size:13px}
+  .np .meta span{display:block;color:var(--sub);font-size:11px;margin-top:2px}
+  .np .ctrl{display:flex;align-items:center;gap:12px;font-size:15px;color:var(--sub)}
+  .np .ctrl .pp{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#a98bff);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;box-shadow:0 6px 18px rgba(124,92,255,.5)}
+  .np .seek{flex:1;height:5px;border-radius:3px;background:var(--line);position:relative;overflow:hidden}
+  .np .seek::after{content:"";position:absolute;left:0;top:0;bottom:0;width:42%;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+  .np .vol{position:relative;display:flex;align-items:center;gap:9px;width:180px}
+  .np .vol .bar{flex:1;height:5px;border-radius:3px;background:var(--line);position:relative;cursor:pointer}
+  .np .vol .bar .fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,var(--good),var(--accent2));width:70%}
+  .np .vol .bar .knob{position:absolute;top:50%;left:70%;transform:translate(-50%,-50%);width:13px;height:13px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+  .pertab{position:absolute;bottom:30px;right:0;background:rgba(18,18,38,.96);border:1px solid var(--line);border-radius:12px;padding:11px;width:230px;box-shadow:0 20px 50px rgba(0,0,0,.5);opacity:0;pointer-events:none;transform:translateY(8px);transition:.2s;z-index:60}
+  .np .vol:hover .pertab,.pertab:hover{opacity:1;pointer-events:auto;transform:none}
+  .pertab .h{font-size:10px;color:var(--sub);letter-spacing:.5px;margin-bottom:4px}
+  .pertab .row{display:flex;align-items:center;gap:9px;margin:7px 0;font-size:12px}
+  .pertab .row .t{width:24px;height:16px;border-radius:5px;flex:0 0 24px}
+  .pertab .row .b{flex:1;height:5px;border-radius:3px;background:var(--line);position:relative}
+  .pertab .row .b::after{content:"";position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--accent);width:var(--v,60%)}
+
+  .hint{position:fixed;left:50%;bottom:calc(var(--np) + 8px);transform:translateX(-50%);font-size:12px;color:var(--sub);z-index:43;opacity:.85;pointer-events:none;transition:.2s}
+  .switcher.up ~ .hint{opacity:0}
+
+  /* mind map overlay */
+  .mind{position:fixed;inset:0;z-index:70;background:rgba(6,6,15,.85);backdrop-filter:blur(12px);opacity:0;pointer-events:none;transition:.25s}
+  .mind.open{opacity:1;pointer-events:auto}
+  .mind canvas{position:absolute;inset:0;width:100%;height:100%}
+  .mind .close{position:absolute;top:16px;right:18px;width:40px;height:40px;border-radius:11px;background:var(--panel);border:1px solid var(--line);color:#fff;font-size:18px;cursor:pointer;z-index:2}
+  .mind .mh{position:absolute;top:18px;left:22px;font-size:14px;font-weight:700;color:var(--sub);z-index:2}
+
+  .yt{background:linear-gradient(135deg,#7a2a4a,#b05a90)}
+  .sp{background:linear-gradient(135deg,#1d6b3a,#37d99e)}
+  .doc{background:linear-gradient(135deg,#2a407a,#5a8ad0)}
+  .news{background:linear-gradient(135deg,#6a4a1a,#d0a050)}
+  .git{background:linear-gradient(135deg,#4a2a6a,#8a5ac0)}
+  .wiki{background:linear-gradient(135deg,#244a4a,#3a9a9a)}
+</style>
+</head>
+<body>
+  <div class="chrome">
+    <div class="brand"><span class="o"></span>Aurora</div>
+    <div class="nav"><button title="戻る">‹</button><button title="進む">›</button><button title="再読込">⟳</button></div>
+    <div class="search"><span class="lock">🔒</span><span id="addr">youtube.com/watch?v=…  電信柱ちゃん 初配信</span><span class="k">⌘K</span></div>
+    <div class="act">
+      <button id="btnMind" title="マインドマップ">🧠</button>
+      <button title="新しいタブ">＋</button>
+      <button title="設定">⚙</button>
+    </div>
+  </div>
+
+  <div class="page" id="page"></div>
+
+  <div class="dockzone" id="dockzone"></div>
+  <div class="switcher" id="switcher">
+    <div class="grab"></div>
+    <div class="track" id="track"></div>
+  </div>
+  <div class="hint">画面<b style="color:var(--accent2)">下端</b>にカーソルを置くとタブ切替が出る（ページ操作とは干渉しません）</div>
+
+  <div class="np">
+    <div class="cover yt" id="npCover"></div>
+    <div class="meta"><b id="npTitle">電信柱ちゃん 初配信</b><span id="npSub">YouTube · LIVE</span></div>
+    <div class="ctrl"><span>⏮</span><span class="pp">❚❚</span><span>⏭</span></div>
+    <span style="font-size:11px;color:var(--sub)">19:14</span>
+    <div class="seek"></div>
+    <div class="vol">🔊
+      <div class="bar" id="gbar"><div class="fill"></div><div class="knob"></div></div>
+      <div class="pertab">
+        <div class="h">タブ別 音量</div>
+        <div class="row"><span class="t yt"></span>YouTube<div class="b" style="--v:80%"></div></div>
+        <div class="row"><span class="t sp"></span>Spotify<div class="b" style="--v:55%"></div></div>
+        <div class="row"><span class="t news"></span>News<div class="b" style="--v:20%"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mind" id="mind">
+    <div class="mh">🧠 マインドマップ — 今日の閲覧の流れ</div>
+    <button class="close" id="mindClose">✕</button>
+    <canvas id="mindCanvas"></canvas>
+  </div>
+
+<script>
+const TABS=[
+  {t:'電信柱ちゃん 初配信',s:'YouTube · LIVE',addr:'youtube.com/watch?v=…  電信柱ちゃん 初配信',cls:'yt',live:true,vol:.8,pin:false,icon:'▶'},
+  {t:'お気に入りミックス',s:'Spotify',addr:'open.spotify.com/playlist/…',cls:'sp',live:false,vol:.55,pin:true,icon:'♪'},
+  {t:'設計メモ',s:'Docs · 作業中',addr:'docs.google.com/document/…',cls:'doc',live:false,vol:0,pin:false,icon:'✎'},
+  {t:'今日のニュース',s:'News',addr:'news.example.com',cls:'news',live:false,vol:.2,pin:false,icon:'📰'},
+  {t:'electron 弾幕 実装',s:'GitHub',addr:'github.com/…/secure-browser',cls:'git',live:false,vol:0,pin:true,icon:'⌥'},
+  {t:'電信柱 — Wiki',s:'Wikipedia',addr:'ja.wikipedia.org/wiki/電信柱',cls:'wiki',live:false,vol:0,pin:false,icon:'📖'},
+];
+
+// build big page views
+const page=document.getElementById('page');
+TABS.forEach((tab,i)=>{
+  const v=document.createElement('div');v.className='view'+(i===0?' active':'');v.dataset.i=i;
+  v.innerHTML=`<div class="ph ${tab.cls}"></div>${tab.live?'<div class="live">LIVE</div>':''}
+    <div class="big"><div class="pl">${tab.icon}</div><h2>${tab.t}</h2><p>${tab.s}</p></div>`;
+  page.appendChild(v);
+});
+
+// build switcher cards
+const track=document.getElementById('track');const cards=[];
+TABS.forEach((tab,i)=>{
+  const el=document.createElement('div');el.className='card';
+  const C=2*Math.PI*16;
+  el.innerHTML=`<div class="m ${tab.cls}"></div>
+    ${tab.live?'<div class="lv">LIVE</div>':''}${tab.pin?'<div class="pin">★</div>':''}
+    <div class="g"><div class="ttl">${tab.t}<small>${tab.s}</small></div>
+      <div class="vring" data-i="${i}" title="音量 ${Math.round(tab.vol*100)}%">
+        <svg width="40" height="40"><circle cx="20" cy="20" r="16" stroke="#2a2a4a" stroke-width="3.5" fill="none"/>
+        <circle class="varc" cx="20" cy="20" r="16" stroke="url(#g${i})" stroke-width="3.5" fill="none" stroke-linecap="round"
+          stroke-dasharray="${C}" stroke-dashoffset="${C*(1-tab.vol)}"/>
+        <defs><linearGradient id="g${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#37d99e"/><stop offset="1" stop-color="#00e0ff"/></linearGradient></defs></svg>
+        <div class="ic">${tab.vol>0?'🔊':'🔇'}</div></div></div>`;
+  track.appendChild(el);cards.push(el);
+});
+
+let pos=0,target=0;const GAP=200,DEPTH=210,ROT=40,SDROP=.14;
+function render(){
+  pos+=(target-pos)*0.18;if(Math.abs(target-pos)<0.001)pos=target;
+  cards.forEach((el,i)=>{const d=i-pos,ad=Math.abs(d);
+    el.style.transform=`translate3d(${d*GAP}px,0,${-ad*DEPTH}px) rotateY(${Math.max(-ROT,Math.min(ROT,-d*ROT))}deg) scale(${Math.max(.62,1-ad*SDROP)})`;
+    el.style.zIndex=String(1000-Math.round(ad*10));el.style.opacity=ad>3.4?'0':'1';
+    el.classList.toggle('center',Math.round(pos)===i);});
+  requestAnimationFrame(render);
+}
+render();
+
+function clamp(){target=Math.max(0,Math.min(TABS.length-1,target));}
+function activate(i){
+  document.querySelectorAll('.page .view').forEach(v=>v.classList.toggle('active',+v.dataset.i===i));
+  const tab=TABS[i];npTitle.textContent=tab.t;npSub.textContent=tab.s;npCover.className='cover '+tab.cls;
+  document.getElementById('addr').textContent=tab.addr;
+}
+const npTitle=document.getElementById('npTitle'),npSub=document.getElementById('npSub'),npCover=document.getElementById('npCover');
+
+// ---- show/hide switcher only near bottom edge (no misfire) ----
+const sw=document.getElementById('switcher'),dz=document.getElementById('dockzone');
+let hideTimer=null;
+function showSw(){clearTimeout(hideTimer);sw.classList.add('up');}
+function scheduleHide(){clearTimeout(hideTimer);hideTimer=setTimeout(()=>sw.classList.remove('up'),350);}
+dz.addEventListener('pointerenter',showSw);
+sw.addEventListener('pointerenter',showSw);
+sw.addEventListener('pointerleave',scheduleHide);
+dz.addEventListener('pointerleave',()=>{ if(!sw.matches(':hover')) scheduleHide(); });
+
+// wheel ONLY when switcher is open & hovered → switch (won't hijack page scroll)
+let wheelAcc=0;
+sw.addEventListener('wheel',e=>{e.preventDefault();wheelAcc+=e.deltaY;if(Math.abs(wheelAcc)>50){target+=wheelAcc>0?1:-1;wheelAcc=0;clamp();commit();}},{passive:false});
+// drag inside switcher
+let dragging=false,sx=0,st=0,moved=false;
+sw.addEventListener('pointerdown',e=>{if(e.target.closest('.vring'))return;dragging=true;moved=false;sx=e.clientX;st=target;sw.setPointerCapture(e.pointerId);});
+sw.addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-sx;if(Math.abs(dx)>4)moved=true;target=st-dx/GAP;});
+sw.addEventListener('pointerup',e=>{if(!dragging)return;dragging=false;target=Math.round(target);clamp();commit();});
+// click a card to focus (only if not dragging)
+cards.forEach((el,i)=>el.addEventListener('click',e=>{if(moved)return;if(e.target.closest('.vring'))return;target=i;clamp();commit();}));
+let committed=0;
+function commit(){const i=Math.round(target);if(i!==committed){committed=i;activate(i);}}
+// keyboard
+window.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){showSw();target++;clamp();commit();scheduleHide();}if(e.key==='ArrowLeft'){showSw();target--;clamp();commit();scheduleHide();}if(e.key==='Escape')closeMind();});
+
+// volume rings
+document.querySelectorAll('.vring').forEach(v=>{
+  v.addEventListener('click',e=>{e.stopPropagation();const i=+v.dataset.i;TABS[i].vol=TABS[i].vol>=1?0:Math.min(1,Math.round((TABS[i].vol+.34)*100)/100);
+    const C=2*Math.PI*16;v.querySelector('.varc').style.strokeDashoffset=String(C*(1-TABS[i].vol));
+    v.querySelector('.ic').textContent=TABS[i].vol>0?'🔊':'🔇';v.title='音量 '+Math.round(TABS[i].vol*100)+'%';});
+});
+// global volume drag
+const gbar=document.getElementById('gbar');let gd=false;
+function setG(e){const r=gbar.getBoundingClientRect();let p=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));gbar.querySelector('.fill').style.width=(p*100)+'%';gbar.querySelector('.knob').style.left=(p*100)+'%';}
+gbar.addEventListener('pointerdown',e=>{gd=true;setG(e);gbar.setPointerCapture(e.pointerId);});
+gbar.addEventListener('pointermove',e=>{if(gd)setG(e);});gbar.addEventListener('pointerup',()=>gd=false);
+
+// ---- mind map ----
+const mind=document.getElementById('mind');let mraf=null;
+function openMind(){mind.classList.add('open');document.getElementById('btnMind').classList.add('on');startMind();}
+function closeMind(){mind.classList.remove('open');document.getElementById('btnMind').classList.remove('on');if(mraf)cancelAnimationFrame(mraf);}
+document.getElementById('btnMind').onclick=()=>mind.classList.contains('open')?closeMind():openMind();
+document.getElementById('mindClose').onclick=closeMind;
+function startMind(){
+  const c=document.getElementById('mindCanvas'),r=c.getBoundingClientRect();c.width=r.width;c.height=r.height;const x=c.getContext('2d');
+  const cx=r.width/2,cy=r.height/2,PAL=['#7c5cff','#00e0ff','#37d99e','#ff4d6d','#ffd166','#5a8ad0'];
+  const kids=[{n:'初配信',a:-1.2},{n:'RIOT MUSIC',a:-.2},{n:'無原唱レコード',a:.5},{n:'歌枠アーカイブ',a:1.4},{n:'関連VTuber',a:2.5},{n:'Spotifyで聴く',a:3.5}];
+  const sub=[['切り抜き','感想ブログ'],['公式サイト'],['歌詞'],[],['コラボ配信'],['プレイリスト']];
+  kids.forEach(k=>{k.gx=cx+Math.cos(k.a)*220;k.gy=cy+Math.sin(k.a)*160;k.p=0;});
+  let i=0,timer=0;
+  (function loop(){x.clearRect(0,0,r.width,r.height);timer++;if(timer%42===0&&i<kids.length)i++;x.lineWidth=2;
+    kids.forEach((k,idx)=>{if(idx<i)k.p=Math.min(1,k.p+.05);if(k.p<=0)return;const ex=cx+(k.gx-cx)*k.p,ey=cy+(k.gy-cy)*k.p;
+      x.strokeStyle='rgba(0,224,255,.5)';x.beginPath();x.moveTo(cx,cy);x.lineTo(ex,ey);x.stroke();
+      x.fillStyle=PAL[idx%6];x.beginPath();x.arc(ex,ey,9,0,7);x.fill();
+      x.fillStyle='#dfe7ff';x.font='13px sans-serif';x.textAlign='center';x.fillText(k.n,ex,ey-16);
+      if(k.p>=1)sub[idx].forEach((sn,j)=>{const sa=k.a+(j-(sub[idx].length-1)/2)*.5,sx2=ex+Math.cos(sa)*110,sy2=ey+Math.sin(sa)*80;
+        x.strokeStyle='rgba(124,92,255,.35)';x.beginPath();x.moveTo(ex,ey);x.lineTo(sx2,sy2);x.stroke();
+        x.fillStyle='#7c5cff';x.beginPath();x.arc(sx2,sy2,5,0,7);x.fill();x.fillStyle='#aab';x.font='11px sans-serif';x.fillText(sn,sx2,sy2-10);});});
+    x.fillStyle='#ff4d6d';x.shadowBlur=20;x.shadowColor='#ff4d6d';x.beginPath();x.arc(cx,cy,17,0,7);x.fill();x.shadowBlur=0;
+    x.fillStyle='#fff';x.font='700 14px sans-serif';x.textAlign='center';x.fillText('電信柱ちゃん',cx,cy+36);
+    mraf=requestAnimationFrame(loop);})();
+}
+</script>
+</body>
+</html>

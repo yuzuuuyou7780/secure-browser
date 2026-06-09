@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Secure Browser — Aurora v2 + 放射メニュー</title>
+<style>
+  :root{--accent:#7c5cff;--accent2:#00e0ff;--live:#ff4d6d;--good:#37d99e;--line:#2a2a4a;--sub:#9a9ac8;--txt:#eaeaff;--chrome:50px}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:#06060f;color:var(--txt);font-family:"Segoe UI","Hiragino Kaku Gothic ProN",system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;user-select:none}
+
+  /* always-on top search */
+  .chrome{position:fixed;top:0;left:0;right:0;height:var(--chrome);display:flex;align-items:center;gap:12px;padding:0 16px;z-index:50;
+    background:rgba(8,8,18,.5);backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:14px;white-space:nowrap}
+  .brand .o{width:11px;height:11px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 0 14px var(--accent)}
+  .nav{display:flex;gap:4px}
+  .nav button{width:30px;height:30px;border-radius:8px;background:transparent;border:1px solid transparent;color:var(--sub);cursor:pointer;font-size:14px}
+  .nav button:hover{background:#1b1b38;color:#fff}
+  .search{flex:1;max-width:720px;margin:0 auto;display:flex;align-items:center;gap:10px;background:rgba(20,20,40,.6);border:1px solid var(--line);border-radius:11px;padding:8px 14px;font-size:13px;color:var(--sub);cursor:text;transition:.15s}
+  .search:hover{border-color:var(--accent)}
+  .search .lock{color:var(--good);font-size:12px}
+  .search .k{margin-left:auto;border:1px solid var(--line);border-radius:6px;padding:1px 7px;font-size:11px;color:var(--txt);background:#0c0c1c}
+  .act{display:flex;gap:8px}
+  .act button{width:34px;height:34px;border-radius:10px;background:rgba(20,20,40,.5);border:1px solid var(--line);color:var(--sub);font-size:14px;cursor:pointer}
+  .act button:hover{color:#fff;border-color:var(--accent)}
+  .act button.on{background:linear-gradient(135deg,var(--accent),#a98bff);color:#fff;border-color:transparent}
+
+  /* big page = nearly everything */
+  .page{position:fixed;left:0;right:0;top:var(--chrome);bottom:0;overflow:hidden}
+  .view{position:absolute;inset:0;opacity:0;transition:opacity .3s;display:flex;align-items:center;justify-content:center}
+  .view.active{opacity:1}
+  .view .ph{position:absolute;inset:0}
+  .view .live{position:absolute;left:18px;top:14px;background:var(--live);border-radius:8px;padding:4px 12px;font-size:13px;font-weight:800;letter-spacing:.5px;box-shadow:0 0 18px rgba(255,77,109,.6)}
+  .view .big{position:relative;z-index:2;text-align:center}
+  .view .big .pl{width:104px;height:104px;border-radius:50%;background:rgba(10,10,20,.5);display:flex;align-items:center;justify-content:center;font-size:40px;margin:0 auto 16px;backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.25)}
+  .view .big h2{font-size:26px;font-weight:800;text-shadow:0 2px 20px rgba(0,0,0,.6)}
+  .view .big p{color:rgba(255,255,255,.82);margin-top:6px;font-size:14px}
+
+  /* glanceable now-playing orb (bottom-left) */
+  .orb{position:fixed;left:18px;bottom:18px;z-index:55;display:flex;align-items:center;background:rgba(12,12,26,.8);border:1px solid var(--line);border-radius:999px;padding:6px;backdrop-filter:blur(14px);transition:.2s;overflow:hidden;max-width:52px}
+  .orb:hover{max-width:340px}
+  .orb .cov{width:40px;height:40px;border-radius:50%;flex:0 0 40px;position:relative}
+  .orb .cov::after{content:"♪";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px}
+  .orb .info{white-space:nowrap;padding:0 12px;font-size:12px;min-width:130px}
+  .orb .info b{font-size:13px}.orb .info span{display:block;color:var(--sub);font-size:11px}
+  .orb .pp{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#a98bff);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;flex:0 0 30px;margin-right:8px;cursor:pointer}
+  .orb .vol{width:86px;height:5px;border-radius:3px;background:var(--line);position:relative;margin-right:10px;flex:0 0 86px;cursor:pointer}
+  .orb .vol .f{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,var(--good),var(--accent2));width:70%}
+  .orb .vol .k{position:absolute;top:50%;left:70%;transform:translate(-50%,-50%);width:12px;height:12px;border-radius:50%;background:#fff}
+  .orb .mute{flex:0 0 24px;width:24px;text-align:center;font-size:14px;cursor:pointer;color:var(--sub);margin-right:6px}
+  .orb .mute:hover{color:#fff}
+  .orb .more{flex:0 0 24px;width:24px;text-align:center;font-size:16px;cursor:pointer;color:var(--sub);margin:0 4px}
+  .orb .more:hover{color:#fff}
+  /* per-tab mini mixer popover */
+  .mixer{position:fixed;left:18px;bottom:74px;width:268px;background:rgba(14,14,30,.96);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 20px 50px rgba(0,0,0,.55);opacity:0;pointer-events:none;transform:translateY(8px);transition:.18s;z-index:56}
+  .mixer.show{opacity:1;pointer-events:auto;transform:none}
+  .mixer .mh{font-size:10px;letter-spacing:.5px;color:var(--sub);margin-bottom:8px}
+  .mrow{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:12px;border-radius:9px;padding:5px 6px;transition:.12s}
+  .mrow:hover{background:rgba(124,92,255,.1)}
+  .mrow.cur{background:rgba(124,92,255,.16)}
+  .mrow .t{width:30px;height:22px;border-radius:6px;flex:0 0 30px;position:relative;overflow:hidden}
+  .mrow .t .lvd{position:absolute;left:2px;top:2px;background:var(--live);border-radius:3px;padding:0 3px;font-size:7px;font-weight:800}
+  .mrow .nmwrap{flex:1;min-width:0;cursor:pointer}
+  .mrow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+  .mrow .src{color:var(--sub);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mrow .eq{display:flex;align-items:flex-end;gap:2px;height:14px;flex:0 0 16px}
+  .mrow .eq i{width:3px;background:var(--good);border-radius:2px;animation:eq .9s ease-in-out infinite}
+  .mrow .eq i:nth-child(2){animation-delay:.2s}.mrow .eq i:nth-child(3){animation-delay:.4s}
+  .mrow.silent .eq{opacity:.25}.mrow.silent .eq i{animation:none;height:3px!important;background:var(--sub)}
+  @keyframes eq{0%,100%{height:4px}50%{height:13px}}
+  .mrow .rmute{flex:0 0 18px;text-align:center;cursor:pointer;color:var(--sub)}
+  .mrow .rmute:hover{color:#fff}
+  .mrow .mb{flex:0 0 70px;height:6px;border-radius:3px;background:var(--line);position:relative;cursor:pointer}
+  .mrow .mb .mf{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,var(--good),var(--accent2))}
+
+  .hud{position:fixed;right:16px;bottom:16px;z-index:55;font-size:11.5px;color:var(--sub);text-align:right;line-height:1.7;background:rgba(10,10,22,.5);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+  .hud b{color:var(--accent2)}
+
+  /* radial bloom */
+  .radial{position:fixed;inset:0;z-index:80;pointer-events:none;opacity:0;transition:opacity .12s}
+  .radial.on{opacity:1;pointer-events:auto}
+  .radial .veil{position:absolute;inset:0;background:rgba(4,4,12,.5);backdrop-filter:blur(3px)}
+  .ritem{position:absolute;width:108px;height:68px;margin-left:-54px;margin-top:-34px;border-radius:14px;overflow:hidden;
+    border:1px solid var(--line);box-shadow:0 14px 40px rgba(0,0,0,.6);transition:transform .12s,box-shadow .12s;background:#13132a}
+  .ritem small{position:absolute;left:0;right:0;bottom:0;padding:4px 7px;font-size:10.5px;font-weight:700;background:linear-gradient(transparent,rgba(0,0,0,.82));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ritem .lv{position:absolute;left:6px;top:6px;background:var(--live);border-radius:4px;padding:0 5px;font-size:8px;font-weight:800}
+  .ritem.hot{transform:scale(1.28);box-shadow:0 0 0 2px var(--accent),0 18px 50px rgba(124,92,255,.6);z-index:3}
+  .rcenter{position:absolute;width:64px;height:64px;margin-left:-32px;margin-top:-32px;border-radius:50%;background:rgba(124,92,255,.16);border:1px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:11px;color:#cfe;text-align:center;line-height:1.2}
+  .rvol{position:absolute;pointer-events:none}
+
+  /* mind map overlay */
+  .mindo{position:fixed;inset:0;z-index:90;background:rgba(4,4,12,.86);backdrop-filter:blur(12px);opacity:0;pointer-events:none;transition:.25s}
+  .mindo.open{opacity:1;pointer-events:auto}
+  .mindo canvas{position:absolute;inset:0;width:100%;height:100%}
+  .mindo .c{position:absolute;top:16px;right:18px;width:40px;height:40px;border-radius:11px;background:#13132a;border:1px solid var(--line);color:#fff;font-size:18px;cursor:pointer}
+  .mindo .h{position:absolute;top:18px;left:22px;font-size:14px;font-weight:700;color:var(--sub)}
+
+  .yt{background:linear-gradient(135deg,#7a2a4a,#b05a90)}.sp{background:linear-gradient(135deg,#1d6b3a,#37d99e)}
+  .doc{background:linear-gradient(135deg,#2a407a,#5a8ad0)}.news{background:linear-gradient(135deg,#6a4a1a,#d0a050)}
+  .git{background:linear-gradient(135deg,#4a2a6a,#8a5ac0)}.wiki{background:linear-gradient(135deg,#244a4a,#3a9a9a)}
+</style>
+</head>
+<body>
+  <div class="chrome">
+    <div class="brand"><span class="o"></span>Aurora</div>
+    <div class="nav"><button>‹</button><button>›</button><button>⟳</button></div>
+    <div class="search"><span class="lock">🔒</span><span id="addr">youtube.com/watch?v=…  電信柱ちゃん 初配信</span><span class="k">⌘K</span></div>
+    <div class="act"><button id="btnMind" title="マインドマップ">🧠</button><button title="新しいタブ">＋</button><button title="設定">⚙</button></div>
+  </div>
+
+  <div class="page" id="page"></div>
+
+  <div class="orb"><div class="cov yt" id="orbCov"></div>
+    <div class="info"><b id="orbT">電信柱ちゃん 初配信</b><span id="orbS">YouTube · LIVE</span></div>
+    <div class="mute" id="orbMute" title="ミュート">🔊</div>
+    <div class="vol" id="orbVol"><div class="f"></div><div class="k"></div></div>
+    <div class="more" id="orbMore" title="タブ別音量">⋯</div>
+    <div class="mixer" id="mixer"></div>
+  </div>
+
+  <div class="hud"><b>中ボタン</b> または <b>スペース長押し</b> → 放射メニュー<br>方向へ弾いて離す = 切替　／　音量は左下オーブ</div>
+
+  <div class="radial" id="radial"><div class="veil"></div></div>
+
+  <div class="mindo" id="mindo">
+    <div class="h">🧠 マインドマップ — 今日の閲覧の流れ</div>
+    <button class="c" id="mindC">✕</button>
+    <canvas id="mindCv"></canvas>
+  </div>
+
+<script>
+const TABS=[
+  {t:'電信柱ちゃん 初配信',s:'YouTube · LIVE',addr:'youtube.com/watch?v=…  電信柱ちゃん 初配信',cls:'yt',live:true,vol:.8,icon:'▶'},
+  {t:'お気に入りミックス',s:'Spotify',addr:'open.spotify.com/playlist/…',cls:'sp',vol:.55,icon:'♪'},
+  {t:'設計メモ',s:'Docs · 作業中',addr:'docs.google.com/document/…',cls:'doc',vol:0,icon:'✎'},
+  {t:'今日のニュース',s:'News',addr:'news.example.com',cls:'news',vol:.2,icon:'📰'},
+  {t:'electron 弾幕 実装',s:'GitHub',addr:'github.com/…/secure-browser',cls:'git',vol:0,icon:'⌥'},
+  {t:'電信柱 — Wiki',s:'Wikipedia',addr:'ja.wikipedia.org/wiki/電信柱',cls:'wiki',vol:0,icon:'📖'},
+];
+let current=0;
+const page=document.getElementById('page');
+TABS.forEach((tab,i)=>{const v=document.createElement('div');v.className='view'+(i===0?' active':'');v.dataset.i=i;
+  v.innerHTML=`<div class="ph ${tab.cls}"></div>${tab.live?'<div class="live">LIVE</div>':''}<div class="big"><div class="pl">${tab.icon}</div><h2>${tab.t}</h2><p>${tab.s}</p></div>`;
+  page.appendChild(v);});
+const addr=document.getElementById('addr'),orbT=document.getElementById('orbT'),orbS=document.getElementById('orbS'),orbCov=document.getElementById('orbCov');
+function focusTab(i){current=i;const t=TABS[i];document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',+v.dataset.i===i));
+  addr.textContent=t.addr;orbT.textContent=t.t;orbS.textContent=t.s;orbCov.className='cov '+t.cls;syncOrb();}
+
+// ===== radial bloom =====
+const radial=document.getElementById('radial');let radOpen=false,radItems=[],radCenter={x:0,y:0},radHot=-1;
+function openRadial(x,y){radOpen=true;radCenter={x,y};radHot=-1;radial.innerHTML='<div class="veil"></div>';
+  const n=TABS.length,R=140;
+  radItems=TABS.map((tab,i)=>{const ang=-Math.PI/2+i*(2*Math.PI/n);const ix=x+Math.cos(ang)*R,iy=y+Math.sin(ang)*R;
+    const el=document.createElement('div');el.className='ritem'+(i===current?' hot':'');el.style.left=ix+'px';el.style.top=iy+'px';
+    el.innerHTML=`<div class="media ${tab.cls}" style="position:absolute;inset:0"></div>${tab.live?'<div class="lv">LIVE</div>':''}<small>${tab.icon} ${tab.t}</small>`;
+    radial.appendChild(el);return{el,ang};});
+  const c=document.createElement('div');c.className='rcenter';c.textContent='方向へ弾いて離す';c.style.left=x+'px';c.style.top=y+'px';radial.appendChild(c);
+  radial.classList.add('on');}
+function updateRadial(x,y){const dx=x-radCenter.x,dy=y-radCenter.y,dist=Math.hypot(dx,dy);
+  if(dist<42){radHot=-1;radItems.forEach(r=>r.el.classList.remove('hot'));return;}
+  let ang=Math.atan2(dy,dx),best=0,bd=99;radItems.forEach((r,i)=>{let d=Math.abs(Math.atan2(Math.sin(ang-r.ang),Math.cos(ang-r.ang)));if(d<bd){bd=d;best=i;}});
+  radHot=best;radItems.forEach((r,i)=>r.el.classList.toggle('hot',i===best));}
+function closeRadial(commit){radial.classList.remove('on');radOpen=false;if(commit&&radHot>=0)focusTab(radHot);}
+
+const page2=document.getElementById('page');
+[page2,document.body].forEach(t=>t.addEventListener('pointerdown',e=>{if(e.button===1){e.preventDefault();openRadial(e.clientX,e.clientY);}}));
+window.addEventListener('pointermove',e=>{if(radOpen)updateRadial(e.clientX,e.clientY);});
+window.addEventListener('pointerup',e=>{if(radOpen&&e.button===1)closeRadial(true);});
+let spaceDown=false,lastXY={x:innerWidth/2,y:innerHeight/2};
+window.addEventListener('pointermove',e=>lastXY={x:e.clientX,y:e.clientY});
+window.addEventListener('keydown',e=>{if(e.code==='Space'&&!spaceDown&&!radOpen&&!e.target.closest('input')){e.preventDefault();spaceDown=true;openRadial(lastXY.x,lastXY.y);}
+  if(e.key==='ArrowRight'){focusTab((current+1)%TABS.length);}if(e.key==='ArrowLeft'){focusTab((current-1+TABS.length)%TABS.length);}
+  if(e.key==='Escape'){closeRadial(false);closeMind();}});
+window.addEventListener('keyup',e=>{if(e.code==='Space'&&spaceDown){spaceDown=false;closeRadial(true);}});
+window.addEventListener('contextmenu',e=>{if(radOpen)e.preventDefault();});
+
+// orb volume sync + drag + mute + per-tab mixer
+const ov=document.getElementById('orbVol'),orbMute=document.getElementById('orbMute'),mixer=document.getElementById('mixer');
+TABS.forEach(t=>{if(t.muted===undefined)t.muted=false;});
+function syncOrb(){const t=TABS[current];const v=t.muted?0:t.vol;ov.querySelector('.f').style.width=(v*100)+'%';ov.querySelector('.k').style.left=(v*100)+'%';orbMute.textContent=t.muted||t.vol===0?'🔇':'🔊';}
+let od=false;function setOrb(e){const r=ov.getBoundingClientRect();let p=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));TABS[current].vol=p;TABS[current].muted=false;syncOrb();buildMixer();}
+ov.addEventListener('pointerdown',e=>{od=true;setOrb(e);ov.setPointerCapture(e.pointerId);});
+ov.addEventListener('pointermove',e=>{if(od)setOrb(e);});ov.addEventListener('pointerup',()=>od=false);
+orbMute.addEventListener('click',()=>{TABS[current].muted=!TABS[current].muted;syncOrb();buildMixer();});
+
+// per-tab mixer popover
+function buildMixer(){
+  const playing=TABS.filter(t=>!t.muted&&t.vol>0).length;
+  mixer.innerHTML=`<div class="mh">再生中・全タブ（${playing}件 再生中）</div>`+TABS.map((t,i)=>{
+    const audible=!t.muted&&t.vol>0;
+    return `<div class="mrow ${i===current?'cur':''} ${audible?'':'silent'}" data-i="${i}">
+      <span class="t ${t.cls}">${t.live?'<span class="lvd">LIVE</span>':''}</span>
+      <span class="eq"><i></i><i></i><i></i></span>
+      <span class="nmwrap" data-jump="${i}"><div class="nm">${t.icon} ${t.t}</div><div class="src">${t.s}</div></span>
+      <span class="rmute" data-mute="${i}">${audible?'🔊':'🔇'}</span>
+      <div class="mb"><div class="mf" style="width:${(t.muted?0:t.vol)*100}%"></div></div></div>`;}).join('');
+  // volume drag
+  mixer.querySelectorAll('.mb').forEach(bar=>{const i=+bar.closest('.mrow').dataset.i;
+    const set=e=>{const r=bar.getBoundingClientRect();let p=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));TABS[i].vol=p;TABS[i].muted=false;bar.querySelector('.mf').style.width=(p*100)+'%';bar.closest('.mrow').classList.toggle('silent',p===0);if(i===current)syncOrb();};
+    let d=false;bar.addEventListener('pointerdown',e=>{e.stopPropagation();d=true;set(e);bar.setPointerCapture(e.pointerId);});
+    bar.addEventListener('pointermove',e=>{if(d)set(e);});bar.addEventListener('pointerup',()=>d=false);});
+  // per-row mute
+  mixer.querySelectorAll('.rmute').forEach(m=>m.addEventListener('click',e=>{e.stopPropagation();const i=+m.dataset.mute;TABS[i].muted=!TABS[i].muted;buildMixer();if(i===current)syncOrb();}));
+  // jump to tab
+  mixer.querySelectorAll('.nmwrap').forEach(n=>n.addEventListener('click',e=>{e.stopPropagation();focusTab(+n.dataset.jump);buildMixer();}));
+}
+document.getElementById('orbMore').addEventListener('click',()=>{buildMixer();mixer.classList.toggle('show');});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.orb'))mixer.classList.remove('show');});
+
+// mind map
+const mindo=document.getElementById('mindo');let mraf=null;
+function openMind(){mindo.classList.add('open');document.getElementById('btnMind').classList.add('on');startMind();}
+function closeMind(){mindo.classList.remove('open');document.getElementById('btnMind').classList.remove('on');if(mraf)cancelAnimationFrame(mraf);}
+document.getElementById('btnMind').onclick=()=>mindo.classList.contains('open')?closeMind():openMind();
+document.getElementById('mindC').onclick=closeMind;
+function startMind(){const c=document.getElementById('mindCv'),r=c.getBoundingClientRect();c.width=r.width;c.height=r.height;const x=c.getContext('2d');
+  const cx=r.width/2,cy=r.height/2,PAL=['#7c5cff','#00e0ff','#37d99e','#ff4d6d','#ffd166','#5a8ad0'];
+  const kids=[{n:'初配信',a:-1.2},{n:'RIOT MUSIC',a:-.2},{n:'無原唱レコード',a:.5},{n:'歌枠アーカイブ',a:1.4},{n:'関連VTuber',a:2.5},{n:'Spotifyで聴く',a:3.5}];
+  const sub=[['切り抜き','感想ブログ'],['公式サイト'],['歌詞'],[],['コラボ配信'],['プレイリスト']];
+  kids.forEach(k=>{k.gx=cx+Math.cos(k.a)*220;k.gy=cy+Math.sin(k.a)*160;k.p=0;});let i=0,timer=0;
+  (function loop(){x.clearRect(0,0,r.width,r.height);timer++;if(timer%42===0&&i<kids.length)i++;x.lineWidth=2;
+    kids.forEach((k,idx)=>{if(idx<i)k.p=Math.min(1,k.p+.05);if(k.p<=0)return;const ex=cx+(k.gx-cx)*k.p,ey=cy+(k.gy-cy)*k.p;
+      x.strokeStyle='rgba(0,224,255,.5)';x.beginPath();x.moveTo(cx,cy);x.lineTo(ex,ey);x.stroke();x.fillStyle=PAL[idx%6];x.beginPath();x.arc(ex,ey,9,0,7);x.fill();
+      x.fillStyle='#dfe7ff';x.font='13px sans-serif';x.textAlign='center';x.fillText(k.n,ex,ey-16);
+      if(k.p>=1)sub[idx].forEach((sn,j)=>{const sa=k.a+(j-(sub[idx].length-1)/2)*.5,sx2=ex+Math.cos(sa)*110,sy2=ey+Math.sin(sa)*80;
+        x.strokeStyle='rgba(124,92,255,.35)';x.beginPath();x.moveTo(ex,ey);x.lineTo(sx2,sy2);x.stroke();x.fillStyle='#7c5cff';x.beginPath();x.arc(sx2,sy2,5,0,7);x.fill();x.fillStyle='#aab';x.font='11px sans-serif';x.fillText(sn,sx2,sy2-10);});});
+    x.fillStyle='#ff4d6d';x.shadowBlur=20;x.shadowColor='#ff4d6d';x.beginPath();x.arc(cx,cy,17,0,7);x.fill();x.shadowBlur=0;
+    x.fillStyle='#fff';x.font='700 14px sans-serif';x.textAlign='center';x.fillText('電信柱ちゃん',cx,cy+36);mraf=requestAnimationFrame(loop);})();}
+syncOrb();
+</script>
+</body>
+</html>
