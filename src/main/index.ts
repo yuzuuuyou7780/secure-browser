@@ -242,6 +242,56 @@ function isSafeExternalUrl(url) {
     return false
   }
 }
+// OAuth/ログイン用のポップアップURL。埋め込みwebviewだとGoogle等のプロバイダに
+// 「安全でないブラウザ」としてブロックされるため、本物のウィンドウで開く必要がある。
+function isAuthPopupUrl(url) {
+  try {
+    const u = new URL(url)
+    const h = u.hostname
+    const p = u.pathname
+    if (/(^|\.)(accounts\.google\.com|accounts\.youtube\.com|appleid\.apple\.com|login\.microsoftonline\.com|login\.live\.com)$/.test(h)) return true
+    if (/(^|\.)github\.com$/.test(h) && /(login|sessions|oauth)/.test(p)) return true
+    if (/(^|\.)(facebook\.com|x\.com|twitter\.com)$/.test(h) && /(login|oauth|authorize)/.test(p)) return true
+    return false
+  } catch {
+    return false
+  }
+}
+// 同じタブ(webview)での遷移がブロックされるログインプロバイダ（埋め込みを強く拒否する）。
+function isInTabBlockedLogin(url) {
+  try {
+    const h = new URL(url).hostname
+    return /(^|\.)(accounts\.google\.com|accounts\.youtube\.com|appleid\.apple\.com|login\.microsoftonline\.com|login\.live\.com)$/.test(h)
+  } catch {
+    return false
+  }
+}
+
+// ログインを本物のウィンドウで開く。webview と同じセッションを使うので、ログイン後の
+// Cookie は元のタブにも共有される。ウィンドウを閉じると元タブを再読込してログイン状態を反映する。
+function openAuthWindow(url, originContents) {
+  const win = new electron.BrowserWindow({
+    width: 520,
+    height: 680,
+    title: 'ログイン（完了したらこのウィンドウを閉じてください）',
+    autoHideMenuBar: true,
+    webPreferences: { nodeIntegration: false, contextIsolation: true, session: originContents.session }
+  })
+  win.on('closed', () => {
+    try {
+      if (originContents && !originContents.isDestroyed()) originContents.reload()
+    } catch {
+      /* ignore */
+    }
+  })
+  // Google等は新しすぎる/見慣れないUAを「安全でないブラウザ」として弾くため、
+  // ログインウィンドウだけ広く受け入れられる安定版Chromeの素のUAを明示する。
+  // (ログイン中の複数回の遷移すべてに効くよう setUserAgent を使う)
+  win.webContents.setUserAgent(UA_GENERIC)
+  win.loadURL(url)
+  return win
+}
+
 function createWindow() {
   mainWindow = new electron.BrowserWindow({
     width: 1280,
@@ -395,7 +445,23 @@ electron.app.on('web-contents-created', (_e, contents) => {
     }
     if (urlIsMalicious(url)) {
       reportBlocked('malware', url)
-    } else if (isSafeNavUrl(url)) {
+      return { action: 'deny' }
+    }
+    // OAuth/ログインのポップアップは、webview ではプロバイダ側にブロックされるため
+    // 本物のウィンドウ(BrowserWindow)として開く。セッションは opener と共有されるので
+    // ログイン後の Cookie はそのままタブ側にも反映される。
+    if (isAuthPopupUrl(url)) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 520,
+          height: 680,
+          autoHideMenuBar: true,
+          webPreferences: { nodeIntegration: false, contextIsolation: true }
+        }
+      }
+    }
+    if (isSafeNavUrl(url)) {
       mainWindow?.webContents.send('open-in-new-tab', url)
     }
     return { action: 'deny' }
@@ -409,6 +475,13 @@ electron.app.on('web-contents-created', (_e, contents) => {
     if (urlIsMalicious(url)) {
       evt.preventDefault()
       reportBlocked('malware', url)
+      return
+    }
+    // Googleなどのログインは埋め込みwebviewだと「安全でないブラウザ」と拒否されるため、
+    // タブ内遷移を中止して本物のウィンドウで開く。
+    if (isInTabBlockedLogin(url)) {
+      evt.preventDefault()
+      openAuthWindow(url, contents)
     }
   })
   contents.on('context-menu', (_evt, params) => {
