@@ -3,3 +3,10 @@ out
 dist
 *.log
 .env
+*.tsbuildinfo
+
+# Fika personal frontend (keep private — not for distribution)
+youtube.html
+style.css
+js/
+update-fika.cmd

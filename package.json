@@ -20,7 +20,10 @@
     },
     "files": [
       "out/**/*",
-      "package.json"
+      "package.json",
+      "youtube.html",
+      "style.css",
+      "js/**/*"
     ],
     "win": {
       "target": [

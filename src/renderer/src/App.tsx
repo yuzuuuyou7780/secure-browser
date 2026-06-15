@@ -404,9 +404,14 @@ export default function App(): JSX.Element {
     window.api.setAudioSettings(s)
     const wv = webviewRefs.current[activeIdRef.current]
     if (wv) {
-      wv.executeJavaScript(
-        `window.__sbAudio && window.__sbAudio.apply(${JSON.stringify(s)})`
-      ).catch(() => {})
+      const applyJs = `window.__sbAudio && window.__sbAudio.apply(${JSON.stringify(s)})`
+      wv.executeJavaScript(applyJs).catch(() => {})
+      // 埋め込みiframe(クロスオリジン動画)にも全フレームへ反映
+      try {
+        window.api.audioInjectAll(wv.getWebContentsId(), AUDIO_PROCESSOR_SCRIPT, applyJs)
+      } catch {
+        /* ignore */
+      }
     }
   }, [])
 
@@ -1124,6 +1129,22 @@ export default function App(): JSX.Element {
     el.addEventListener('did-navigate-in-page', (e) => {
       if (e.isMainFrame) syncUrl(e.url)
     })
+    // 埋め込みiframe(自作YouTube等で動的に生成される動画)が読み込まれたら音声処理を再注入＆適用。
+    // SPAは本体ページを再ナビゲートしないため、これが無いと新しいiframeにEQが届かない。
+    el.addEventListener('did-frame-finish-load', (e) => {
+      if (e.isMainFrame) return
+      try {
+        window.api.audioInjectAll(
+          el.getWebContentsId(),
+          AUDIO_PROCESSOR_SCRIPT,
+          `window.__sbAudio && (window.__sbAudio.apply(${JSON.stringify(
+            audioRef.current
+          )}), window.__sbAudio.setSpeed(${speedRef.current}))`
+        )
+      } catch {
+        /* ignore */
+      }
+    })
     el.addEventListener('dom-ready', () => {
       const u = el.getURL()
       // YouTube は 広告メタ除去(Brave方式) → H.264固定 → DOM広告スキッパー の順に注入
@@ -1160,6 +1181,18 @@ export default function App(): JSX.Element {
           )
         )
         .catch(() => {})
+      // 埋め込みiframe(自作YouTube等のクロスオリジン動画)にも全フレーム注入して適用
+      try {
+        window.api.audioInjectAll(
+          el.getWebContentsId(),
+          AUDIO_PROCESSOR_SCRIPT,
+          `window.__sbAudio && (window.__sbAudio.apply(${JSON.stringify(
+            audioRef.current
+          )}), window.__sbAudio.setSpeed(${speedRef.current}))`
+        )
+      } catch {
+        /* webview 未準備 */
+      }
       // マッチするユーザースクリプト(JS/CSS)を注入
       for (const s of scriptsRef.current) {
         if (s.enabled && matches(s.match, u)) {

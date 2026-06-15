@@ -6,6 +6,9 @@ const api = {
   // 音響設定の読み書き(永続化)
   getAudioSettings: (): Promise<unknown> => ipcRenderer.invoke('audio:get'),
   setAudioSettings: (s: unknown): Promise<boolean> => ipcRenderer.invoke('audio:set', s),
+  // 音声プロセッサを webview の全フレーム(クロスオリジンの埋め込みiframe含む)に注入＆適用
+  audioInjectAll: (wcId: number, script: string, applyJs: string): Promise<boolean> =>
+    ipcRenderer.invoke('audio:injectAll', wcId, script, applyJs),
   // 閲覧履歴
   recordVisit: (v: { url: string; title: string; host: string; ts: number }): Promise<boolean> =>
     ipcRenderer.invoke('history:record', v),

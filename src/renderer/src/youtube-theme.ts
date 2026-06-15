@@ -79,6 +79,50 @@ export const YT_PRESETS: Record<string, { label: string; css: string }> = {
       #related:hover, ytd-comments:hover { opacity: 1 !important; }
       ytd-masthead { background: #111 !important; border: none !important; }
     `
+  },
+  future: {
+    label: '近未来',
+    // ホーム＝6列グリッド＋固定タグ風のチップ、検索バー最小限、グラス＆ネオン。
+    // 視聴ページの「動画を大きく＋関連はサムネのみ(ホバーで詳細)」は
+    // buildYtThemeCss 側で bigPlayerCss を自動付与して実現する。
+    css: `
+      html { --sb-accent: #00e5ff; }
+      /* 背景：近未来ダーク */
+      ytd-app, #content, ytd-watch-flexy, ytd-browse, #page-manager { background: #07070d !important; }
+      /* ヘッダー：グラスブラー＋ネオンの下線 */
+      ytd-masthead {
+        background: rgba(10,10,18,.6) !important;
+        backdrop-filter: blur(14px) saturate(1.3) !important;
+        border-bottom: 1px solid rgba(0,229,255,.28) !important; }
+      /* 検索バーを最小限に（細く・短く） */
+      ytd-masthead #center.ytd-masthead { flex: 0 1 360px !important; }
+      ytd-searchbox #container.ytd-searchbox, ytd-searchbox #container {
+        background: rgba(255,255,255,.05) !important;
+        border: 1px solid rgba(255,255,255,.12) !important;
+        border-radius: 999px !important; }
+      /* ホーム：6列グリッド＋余白を詰める */
+      ytd-rich-grid-renderer { --ytd-rich-grid-items-per-row: 6 !important; }
+      ytd-rich-grid-row { margin-bottom: 4px !important; }
+      ytd-rich-item-renderer { margin: 0 6px 10px !important; transition: transform .2s ease !important; }
+      #contents.ytd-rich-grid-renderer { padding-top: 6px !important; }
+      /* サムネ：角丸＋ホバーで浮上＆ネオン発光 */
+      ytd-thumbnail, ytd-thumbnail img, yt-img-shadow img, .ytd-playlist-thumbnail {
+        border-radius: 14px !important; overflow: hidden !important; }
+      ytd-thumbnail { box-shadow: 0 6px 24px rgba(0,0,0,.4) !important; transition: box-shadow .2s !important; }
+      ytd-rich-item-renderer:hover { transform: translateY(-4px) !important; }
+      ytd-rich-item-renderer:hover ytd-thumbnail {
+        box-shadow: 0 0 0 1px rgba(0,229,255,.45), 0 14px 40px rgba(0,229,255,.18) !important; }
+      /* ジャンルタグ（チップ）：グラスのピル。選択中はネオングラデ */
+      ytd-feed-filter-chip-bar-renderer { backdrop-filter: blur(8px) !important; }
+      yt-chip-cloud-chip-renderer {
+        background: rgba(255,255,255,.05) !important;
+        border: 1px solid rgba(255,255,255,.12) !important;
+        border-radius: 999px !important; }
+      yt-chip-cloud-chip-renderer[selected] {
+        background: linear-gradient(90deg,#00e5ff,#7c5cff) !important; color: #06121a !important; }
+      /* テキスト色 */
+      :is(#video-title, #title, .ytd-channel-name a, yt-formatted-string) { color: #eaeaf2 !important; }
+    `
   }
 }
 
@@ -91,6 +135,9 @@ export function buildYtThemeCss(s: YtThemeSettings): string {
     return parts.filter(Boolean).join('\n')
   }
   parts.push(YT_PRESETS[s.preset]?.css || '')
+
+  // 近未来モードは視聴ページの「動画を大きく＋関連はサムネのみ(ホバーで詳細)」も込みにする
+  if (s.preset === 'future') parts.push(bigPlayerCss())
 
   // アクセント色の上書き(YouTube内のリンク/ボタンの主要色)
   if (s.accent) {
