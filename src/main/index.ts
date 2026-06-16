@@ -134,6 +134,11 @@ function createWindow() {
       backgroundThrottling: false
     }
   })
+  // 閉じたら参照を null に戻す。これをしないと破棄済みオブジェクトに
+  // mainWindow?. が素通りし「Object has been destroyed」で落ちる。
+  mainWindow.on('closed', () => {
+    mainWindow = null
+  })
   mainWindow.on('ready-to-show', () => mainWindow?.show())
   mainWindow.on('maximize', () => mainWindow?.webContents.send('window:maximized', true))
   mainWindow.on('unmaximize', () => mainWindow?.webContents.send('window:maximized', false))
@@ -760,7 +765,9 @@ function urlIsMalicious(url) {
 }
 function reportBlocked(type, detail) {
   blockedCount++
-  mainWindow?.webContents.send('security:blocked', { type, detail })
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('security:blocked', { type, detail })
+  }
 }
 const DANGEROUS_EXT = /\.(exe|scr|bat|cmd|com|pif|msi|jse?|vbe?|wsf?|wsh|ps1|jar|reg|hta|cpl|msc|lnk|gadget|inf|application|appref-ms)$/i
 let dlSeq = 0
